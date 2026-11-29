@@ -44,6 +44,17 @@ The installer lands in `dist\` (not committed), renamed to `Newgen Launcher Setu
 - `%APPDATA%\Newgen Launcher` holds the settings and the Java and Minecraft files.
 - `%APPDATA%\.myserver-launcher` is the game folder.
 
+## Test folders
+
+For QA, keep a test run off the real folders with two environment variables (unset or empty means normal):
+- `NEWGEN_DATA_ROOT=<dir>`: uses `<dir>\Newgen Launcher` (settings, OneLauncher's Java, Minecraft files, logs) and `<dir>\.myserver-launcher` (game folder). Nothing is written under `%APPDATA%`.
+- `NEWGEN_BUNDLED_MODS=<dir>`: reads the bundled mods from `<dir>` instead of `mods\` next to the `.exe`.
+
+```
+$env:NEWGEN_DATA_ROOT = "C:\qa-root"; $env:NEWGEN_BUNDLED_MODS = "C:\qa-root\bundled-mods"
+.\newgen_launcher.exe
+```
+
 ## How a launch works
 
 ```
