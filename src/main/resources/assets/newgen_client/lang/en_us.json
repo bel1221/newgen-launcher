@@ -680,5 +680,6 @@
 	"newgen_client.screenshot.copied_path_instead": "Could not copy the image, copied its file path instead",
 	"newgen_client.screenshot_manager.copy.hint": "Copy the picture. Shift + click: copy the file path",
 	"newgen_client.chat.shot.saved_image": "Chat image saved as %s (image copied)",
-	"newgen_client.setting.copy_image_automatically": "Copy image automatically"
+	"newgen_client.setting.copy_image_automatically": "Copy image automatically",
+	"newgen_client.setting.blur_behind_inventories_and_chests": "Blur behind inventories and chests"
 }

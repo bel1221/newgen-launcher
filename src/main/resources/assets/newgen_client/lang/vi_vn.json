@@ -1260,5 +1260,6 @@
 	"newgen_client.screenshot.copied_path_instead": "Không sao chép được ảnh, đã sao chép đường dẫn tệp thay thế",
 	"newgen_client.screenshot_manager.copy.hint": "Sao chép hình ảnh. Shift + nhấp: chép đường dẫn tệp",
 	"newgen_client.chat.shot.saved_image": "Đã lưu ảnh chat: %s (đã sao chép ảnh)",
-	"newgen_client.setting.copy_image_automatically": "Tự sao chép ảnh"
+	"newgen_client.setting.copy_image_automatically": "Tự sao chép ảnh",
+	"newgen_client.setting.blur_behind_inventories_and_chests": "Làm mờ sau túi đồ và rương"
 }

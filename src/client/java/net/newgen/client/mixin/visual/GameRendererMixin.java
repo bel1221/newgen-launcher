@@ -35,7 +35,7 @@ public class GameRendererMixin {
 
 	@ModifyExpressionValue(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Options;getMenuBackgroundBlurriness()I"))
 	private int newgen$menuBlur(int original) {
-		return MenuBlurMod.I.enabled ? (int) MenuBlurMod.I.strength.get() : original;
+		return MenuBlurMod.I.radius(original);
 	}
 
 	// The only Double.floatValue in getFov is the FOV effects scale, used only for the underwater FOV change.

@@ -6,6 +6,7 @@
 		"AbstractClientPlayerMixin",
 		"AnimatiumScreenMixin",
 		"OptionsAccessor",
+		"ScreenBlurMixin",
 		"ClientLevelMixin",
 		"DebugRendererMixin",
 		"EmoteCapeLayerMixin",
