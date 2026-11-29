@@ -488,7 +488,7 @@ public class ModsScreen extends Screen {
 	 * One thing in the options view, at its place on screen: an option (setting), a section title (heading), or a
 	 * fold (heading and its fold action as setting; count = the options it holds).
 	 */
-	private record Cell(Setting setting, String heading, int x, int y, int w, int count) {
+	private record Cell(Setting setting, String heading, int x, int y, int w, int count, int h) {
 	}
 
 	/**
@@ -547,16 +547,57 @@ public class ModsScreen extends Screen {
 	/** A section title (fold null) or a fold that opens and closes its section; returns the y under it. */
 	private int heading(List<Cell> out, Setting.Action fold, String key, int count, int left, int y, int w) {
 		if (!out.isEmpty()) y += SECTION_GAP; // a section after another gets room above its title
-		out.add(new Cell(fold, Ui.tr(key), left, y, w, count));
+		out.add(new Cell(fold, Ui.tr(key), left, y, w, count, HEAD_H));
 		return y + HEAD_H + SP_XS;
 	}
 
-	/** Lays rows out in cols columns (left to right, then down); returns the y under the last row. */
-	private static int place(List<Cell> out, List<Setting> part, int left, int y, int full, int cols) {
+	/**
+	 * Lays rows out in cols columns (left to right, then down); returns the y under the last row. A row of chips
+	 * (multi-select, order) takes a line of its own across the full width, and its chips wrap under its label when
+	 * they do not fit beside it, so they never run over the next column.
+	 */
+	private int place(List<Cell> out, List<Setting> part, int left, int y, int full, int cols) {
 		if (part.isEmpty()) return y;
-		int c = part.size() < 2 ? 1 : cols, cw = (full - (c - 1) * COLUMN_GAP) / c;
-		for (int i = 0; i < part.size(); i++) out.add(new Cell(part.get(i), null, left + (i % c) * (cw + COLUMN_GAP), y + (i / c) * ROW_H + (ROW_H - ROW_IN) / 2, cw, 0));
-		return y + (part.size() + c - 1) / c * ROW_H;
+		int c = part.size() < 2 ? 1 : cols, cw = (full - (c - 1) * COLUMN_GAP) / c, col = 0, inset = (ROW_H - ROW_IN) / 2;
+		for (Setting s : part) {
+			if (chipRow(s)) {
+				if (col > 0) y += ROW_H;
+				col = 0;
+				int h = MenuLayout.chipsHeight(chipRects(s, left, full), ROW_IN, ROW_IN, CHIP_LINE);
+				out.add(new Cell(s, null, left, y + inset, full, 0, h));
+				y += h + 2 * inset;
+				continue;
+			}
+			out.add(new Cell(s, null, left + col * (cw + COLUMN_GAP), y + inset, cw, 0, ROW_IN));
+			if (++col == c) {
+				col = 0;
+				y += ROW_H;
+			}
+		}
+		return col > 0 ? y + ROW_H : y;
+	}
+
+	/** A line of wrapped chips: a chip and the gap under it. */
+	private static final int CHIP_LINE = BUTTON_H + SP_XS;
+
+	private static boolean chipRow(Setting s) {
+		return s instanceof Setting.Multi || s instanceof Setting.Order;
+	}
+
+	private static List<String> chipValues(Setting s) {
+		return s instanceof Setting.Multi m ? List.of(m.options) : ((Setting.Order) s).items;
+	}
+
+	/**
+	 * Where a chip row's chips go, each {x, dy, w}: on the label's line when they fit after it (room is kept for the
+	 * changed dot, so a click never moves them), else on lines under it.
+	 */
+	private static int[][] chipRects(Setting s, int x, int w) {
+		List<String> values = chipValues(s);
+		int[] widths = new int[values.size()];
+		for (int i = 0; i < widths.length; i++) widths[i] = Ui.width(choiceLabel(values.get(i)), Ui.CAPS) + 12;
+		int labelEnd = x + 10 + Ui.width(settingLabel(s.name), Ui.UI) + SP_S;
+		return MenuLayout.chips(widths, x, x + w, labelEnd, SP_XS, 3, ROW_IN, CHIP_LINE);
 	}
 
 	// ---- the folds of an options page ----
@@ -798,12 +839,12 @@ public class ModsScreen extends Screen {
 			if (themeView()) previews(g, contentX(), viewTop() - rowScroll, hot ? mouseX : -1, mouseY);
 			if (hudPreview() != null) hudStrip(g, contentX(), viewTop() - rowScroll);
 			for (Cell cell : cells) {
-				if (cell.y + ROW_H <= viewTop() || cell.y >= viewBottom()) continue;
+				if (cell.y + cell.h <= viewTop() || cell.y >= viewBottom()) continue;
 
 				boolean focused = cell.setting != null && rowMod == selected && rowFocus >= 0 && rowFocus < focusRows.size() && focusRows.get(rowFocus) == cell.setting;
 				if (cell.heading == null) {
 					row(g, cell, hot ? mouseX : -1, mouseY);
-					if (focused) Ui.ring(g, cell.x - 3, cell.y + 1, cell.w + 6, ROW_IN - 2, Ui.R_SM, Ui.ACCENT);
+					if (focused) Ui.ring(g, cell.x - 3, cell.y + 1, cell.w + 6, cell.h - 2, Ui.R_SM, Ui.ACCENT);
 				} else if (cell.setting instanceof Setting.Action fold) {
 					// A fold: arrow, title, how many options it holds, a rule; the whole line opens and closes it.
 					boolean open = isOpen(fold), over = hot && Ui.inside(mouseX, mouseY, cell.x - 3, cell.y, cell.w + 6, HEAD_H);
@@ -1138,7 +1179,7 @@ public class ModsScreen extends Screen {
 	private void row(GuiGraphics g, Cell cell, int mouseX, int mouseY) {
 		Setting setting = cell.setting;
 		int x = cell.x, y = cell.y, cr = x + cell.w, controlX = cr - fieldW(cell.w);
-		if (Ui.inside(mouseX, mouseY, x - 3, y, cell.w + 6, ROW_IN)) Ui.round(g, x - 3, y + 1, cell.w + 6, ROW_IN - 2, 4, 0x10FFFFFF);
+		if (Ui.inside(mouseX, mouseY, x - 3, y, cell.w + 6, cell.h)) Ui.round(g, x - 3, y + 1, cell.w + 6, cell.h - 2, 4, 0x10FFFFFF);
 
 		int extra = extraRow(g, cell, mouseX, mouseY);
 		if (extra >= 0) {
@@ -1440,7 +1481,7 @@ public class ModsScreen extends Screen {
 					}
 					continue;
 				}
-				if (setting == null || !Ui.inside(mx, my, cell.x, cell.y, cell.w, ROW_IN)) continue;
+				if (setting == null || !Ui.inside(mx, my, cell.x, cell.y, cell.w, cell.h)) continue;
 				// The keyboard focus follows the mouse, so Enter acts on the row just clicked.
 				rowMod = selected;
 				rowFocus = rows().indexOf(setting);
@@ -1639,36 +1680,30 @@ public class ModsScreen extends Screen {
 			return tx;
 		}
 		if (s instanceof Setting.Multi m) {
-			int px = cr;
-			for (int i = m.options.length - 1; i >= 0; i--) {
-				String label = choiceLabel(m.options[i]);
-				int w = Ui.width(label, Ui.CAPS) + 12;
-				px -= w;
-				boolean over = Ui.inside(mouseX, mouseY, px, y + 3, w, BUTTON_H);
-				Ui.button(g, px, y + 3, w, BUTTON_H, label, over, m.has(m.options[i]) ? Ui.SELECTED : Ui.DARK, Ui.CAPS);
-				if (m.has(m.options[i])) Ui.round(g, px + 3, y + 9, 2, 2, 1, Ui.ACCENT);
-				px -= 3;
+			int[][] chips = chipRects(s, x, cell.w);
+			for (int i = 0; i < chips.length; i++) {
+				int cx = chips[i][0], cy = y + chips[i][1], w = chips[i][2];
+				boolean over = Ui.inside(mouseX, mouseY, cx, cy, w, BUTTON_H);
+				Ui.button(g, cx, cy, w, BUTTON_H, choiceLabel(m.options[i]), over, m.has(m.options[i]) ? Ui.SELECTED : Ui.DARK, Ui.CAPS);
+				if (m.has(m.options[i])) Ui.round(g, cx + 3, cy + 6, 2, 2, 1, Ui.ACCENT);
 			}
-			return px;
+			return chips.length > 0 && chips[0][1] < ROW_IN ? chips[0][0] : cr; // wrapped: the label has the whole line
 		}
 		if (s instanceof Setting.Order o) {
 			if (o != orderDrag) orderRects.clear();
-			int px = cr, n = o.items.size();
-			int[][] rects = new int[n][];
-			for (int i = n - 1; i >= 0; i--) {
-				String label = choiceLabel(o.items.get(i));
-				int w = Ui.width(label, Ui.CAPS) + 12;
-				px -= w;
-				rects[i] = new int[]{px, y + 3, w, BUTTON_H};
+			int[][] chips = chipRects(s, x, cell.w);
+			int[][] rects = new int[chips.length][];
+			for (int i = 0; i < chips.length; i++) {
+				int cx = chips[i][0], cy = y + chips[i][1], w = chips[i][2];
+				rects[i] = new int[]{cx, cy, w, BUTTON_H};
 				boolean lifted = o == orderDrag && i == orderFrom;
-				Ui.button(g, px, y + 3, w, BUTTON_H, label, Ui.inside(mouseX, mouseY, px, y + 3, w, BUTTON_H), lifted ? Ui.SELECTED : Ui.DARK, Ui.CAPS);
-				px -= 3;
+				Ui.button(g, cx, cy, w, BUTTON_H, choiceLabel(o.items.get(i)), Ui.inside(mouseX, mouseY, cx, cy, w, BUTTON_H), lifted ? Ui.SELECTED : Ui.DARK, Ui.CAPS);
 			}
 			if (o == orderDrag) {
 				orderRects.clear();
 				orderRects.addAll(java.util.Arrays.asList(rects));
 			}
-			return px;
+			return chips.length > 0 && chips[0][1] < ROW_IN ? chips[0][0] : cr;
 		}
 		if (s instanceof Setting.Pick p) {
 			boolean over = Ui.inside(mouseX, mouseY, fx, y + 3, fw, BUTTON_H);
@@ -1733,31 +1768,18 @@ public class ModsScreen extends Screen {
 			if (r.lo != r.hi) rangeTo(v);
 			return true;
 		}
-		if (s instanceof Setting.Multi m) {
-			int px = cr;
-			for (int i = m.options.length - 1; i >= 0; i--) {
-				int w = Ui.width(choiceLabel(m.options[i]), Ui.CAPS) + 12;
-				px -= w;
-				if (Ui.inside(mx, my, px, y + 3, w, BUTTON_H)) {
+		if (chipRow(s)) {
+			int[][] chips = chipRects(s, cell.x, cell.w);
+			for (int i = 0; i < chips.length; i++) {
+				if (!Ui.inside(mx, my, chips[i][0], y + chips[i][1], chips[i][2], BUTTON_H)) continue;
+				if (s instanceof Setting.Multi m) {
 					m.toggle(m.options[i]);
 					saveChange(selected);
-					return true;
-				}
-				px -= 3;
-			}
-			return false;
-		}
-		if (s instanceof Setting.Order o) {
-			int px = cr;
-			for (int i = o.items.size() - 1; i >= 0; i--) {
-				int w = Ui.width(choiceLabel(o.items.get(i)), Ui.CAPS) + 12;
-				px -= w;
-				if (Ui.inside(mx, my, px, y + 3, w, BUTTON_H)) {
-					orderDrag = o;
+				} else {
+					orderDrag = (Setting.Order) s;
 					orderFrom = i;
-					return true;
 				}
-				px -= 3;
+				return true;
 			}
 			return false;
 		}

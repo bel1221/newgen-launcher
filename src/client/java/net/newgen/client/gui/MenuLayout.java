@@ -62,4 +62,42 @@ final class MenuLayout {
 	static int footW(int labelW, boolean icon) {
 		return labelW + 20 + (icon ? 15 : 0);
 	}
+
+	/**
+	 * The chips of a multi-select or order row, each {x, dy, w} (dy from the row's top). They sit right-aligned on
+	 * the label's line when they fit between labelEnd and right; otherwise they wrap onto lines of their own under
+	 * the label, from x to right, lineH apart, the first firstDy below the row's top. A chip wider than a whole line
+	 * is cut to the line (its label is shortened when drawn). No chip ever starts left of x or ends right of right.
+	 */
+	static int[][] chips(int[] w, int x, int right, int labelEnd, int gap, int inlineDy, int firstDy, int lineH) {
+		int n = w.length, total = 0;
+		for (int i = 0; i < n; i++) total += w[i] + (i > 0 ? gap : 0);
+		int[][] out = new int[n][];
+		if (total <= right - labelEnd) {
+			int cx = right - total;
+			for (int i = 0; i < n; i++) {
+				out[i] = new int[]{cx, inlineDy, w[i]};
+				cx += w[i] + gap;
+			}
+			return out;
+		}
+		int cx = x, dy = firstDy;
+		for (int i = 0; i < n; i++) {
+			int cw = Math.min(w[i], right - x);
+			if (cx > x && cx + cw > right) {
+				cx = x;
+				dy += lineH;
+			}
+			out[i] = new int[]{cx, dy, cw};
+			cx += cw + gap;
+		}
+		return out;
+	}
+
+	/** The height a chip row needs: rowH when its chips are on the label's line, else down to its last line of chips. */
+	static int chipsHeight(int[][] chips, int rowH, int firstDy, int lineH) {
+		int dy = 0;
+		for (int[] c : chips) dy = Math.max(dy, c[1]);
+		return dy < firstDy ? rowH : dy + lineH;
+	}
 }

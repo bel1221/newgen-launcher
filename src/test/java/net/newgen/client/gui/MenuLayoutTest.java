@@ -71,6 +71,49 @@ class MenuLayoutTest {
 		}
 	}
 
+	/** Armor Status' Slots row (the longest chip row) in English and Vietnamese: its label, then its chips. */
+	private static final String[][] SLOTS = {{"Slots", "Helmet", "Chestplate", "Leggings", "Boots", "Main hand", "Off hand"},
+			{"Ô trang bị", "Mũ", "Giáp ngực", "Quần giáp", "Giày", "Tay chính", "Tay phụ"}};
+
+	@Test
+	void chipsStayInsideTheirRowAndNeverOverlap() {
+		Font ui;
+		try {
+			ui = Font.createFont(Font.TRUETYPE_FONT, Path.of("src/main/resources/assets/newgen_client/font/inter-regular.ttf").toFile()).deriveFont(10f);
+		} catch (Exception e) {
+			throw new AssertionError(e);
+		}
+		for (int[] win : WINDOWS) {
+			for (int scale = 1; scale <= 4; scale++) {
+				if (!Panel.allowed(win[0], win[1], scale)) continue;
+				Panel p = Panel.at(win[0], win[1], scale);
+				for (String[] row : SLOTS) {
+					String at = win[0] + "x" + win[1] + " GUI " + scale + " " + row[0];
+					int x = p.contentX(), right = p.right() - 8, full = right - x; // the row spans the options area
+					int[] w = new int[row.length - 1];
+					int total = -3;
+					for (int i = 1; i < row.length; i++) {
+						w[i - 1] = width(row[i], caps) + 12;
+						total += w[i - 1] + 3;
+					}
+					int labelEnd = x + 10 + width(row[0], ui) + 8;
+					int[][] chips = MenuLayout.chips(w, x, x + full, labelEnd, 4, 3, 20, 18);
+					boolean inline = chips[0][1] == 3;
+					for (int i = 0; i < chips.length; i++) {
+						assertTrue(chips[i][0] >= x && chips[i][0] + chips[i][2] <= x + full, at + " chip " + i + " outside its row");
+						if (inline) assertTrue(chips[i][0] >= labelEnd, at + " chip " + i + " over the label");
+						else assertTrue(chips[i][1] >= 20, at + " wrapped chip on the label's line");
+						if (i > 0 && chips[i][1] == chips[i - 1][1]) assertTrue(chips[i][0] >= chips[i - 1][0] + chips[i - 1][2], at + " chips overlap");
+					}
+					// Before: right-aligned in the right column of two, from its right edge leftwards, with nothing stopping it.
+					int column = (full - 24) / 2, before = Math.max(0, total - column);
+					System.out.printf("chips %s: inline=%s height=%d (before: %d units over the left column)%n", at, inline,
+							MenuLayout.chipsHeight(chips, 20, 20, 18), before);
+				}
+			}
+		}
+	}
+
 	/** English, Vietnamese: Reset to defaults, Edit in HUD editor. */
 	private static final String[][] FOOT = {{"Reset to defaults", "Edit in HUD editor"}, {"Khôi phục mặc định", "Sửa trong trình chỉnh HUD"}};
 
