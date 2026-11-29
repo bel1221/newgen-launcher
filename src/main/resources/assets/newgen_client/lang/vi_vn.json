@@ -284,7 +284,7 @@
 	"newgen_client.mod.nametag.name": "Thẻ tên",
 	"newgen_client.mod.nametag.description": "Kiểu thẻ tên (cả thẻ tên do máy chủ vẽ) và hiện thẻ tên của bạn ở góc nhìn thứ ba",
 	"newgen_client.setting.also_style_server_name_tags": "Áp dụng cho thẻ tên của máy chủ",
-	"newgen_client.setting.also_style_server_name_tags.tip": "Một số máy chủ vẽ tên bằng chữ nổi phía trên người chơi thay cho thẻ tên thường. Tùy chọn này áp dụng kích thước, độ cao, nền, màu, bóng chữ và ping cho cả loại đó.",
+	"newgen_client.tip.nametag.server_tags": "Một số máy chủ vẽ tên bằng chữ nổi phía trên người chơi thay cho thẻ tên thường. Tùy chọn này áp dụng kích thước, độ cao, nền, màu, bóng chữ và ping cho cả loại đó.",
 	"newgen_client.mod.nick_hider.name": "Ẩn tên",
 	"newgen_client.mod.nick_hider.description": "Ẩn tên bạn trên màn hình của chính bạn (khi stream)",
 	"newgen_client.mod.pack_display.name": "Gói tài nguyên",

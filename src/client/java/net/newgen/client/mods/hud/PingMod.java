@@ -139,6 +139,8 @@ public class PingMod extends ValueHud {
 	}
 
 	private static final HashMap<UUID, Tag> TAGS = new HashMap<>();
+	// One counter for every Tag: a Tag made after TAGS is cleared never reuses a version a Decorated still holds.
+	private static int VERSION;
 
 	/** The ping tag for a player, or null when off or the ping is unknown. */
 	public static Tag tag(Player player) {
@@ -159,7 +161,7 @@ public class PingMod extends ValueHud {
 		if (t.ms != ms || t.key != key) {
 			t.ms = ms;
 			t.key = key;
-			t.version++;
+			t.version = ++VERSION;
 			t.ping = Component.literal(tagText(ms, m.format.value))
 					.withColor((m.colour.value ? tagColour(ms) : m.plain.current()) & 0xFFFFFF);
 			t.text = t.ping.getVisualOrderText();

@@ -42,22 +42,32 @@ public final class AttachedTags {
 				return p;
 			}
 		}
-		if (v != null) return null;
+		if (v != null || !nameplateShaped(e)) return null;
 		ClientLevel level = Minecraft.getInstance().level;
 		if (level == null) return null;
+		// Not riding: a name tag plugin teleports it exactly above the head every tick. Holograms that just happen to be
+		// near a head must not take a player's style, so the match is strict: centred on the player (0.1 blocks), at
+		// head height, and only for players whose vanilla tag is hidden (someone must be replacing it).
 		List<AbstractClientPlayer> players = level.players();
 		double x = e.getX(), y = e.getY(), z = e.getZ();
 		for (int i = 0, n = players.size(); i < n; i++) {
 			AbstractClientPlayer p = players.get(i);
 			double dx = x - p.getX(), dz = z - p.getZ();
-			if (dx * dx + dz * dz > 0.25) continue;
+			if (dx * dx + dz * dz > 0.01) continue;
 			double dy = y - (p.getY() + p.getBbHeight());
-			if (dy < -0.5 || dy > 1.5) continue;
-			// Only the lowest line, and only when vanilla is not drawing the player's own tag (no doubled ping).
-			base = dy < 0.6 && vanillaHidden(p);
+			if (dy < -0.5 || dy > 1.5 || !vanillaHidden(p)) continue;
+			base = dy < 0.6; // the lowest line gets the ping
 			return p;
 		}
 		return null;
+	}
+
+	/** A text display that always faces the camera (CENTER billboard, as name tag plugins use), or an armour stand. */
+	private static boolean nameplateShaped(Entity e) {
+		if (e instanceof ArmorStand) return true;
+		if (!(e instanceof Display d)) return false;
+		Display.RenderState rs = d.renderState();
+		return rs != null && rs.billboardConstraints() == Display.BillboardConstraints.CENTER;
 	}
 
 	private static Entity firstTag(Player p) {
