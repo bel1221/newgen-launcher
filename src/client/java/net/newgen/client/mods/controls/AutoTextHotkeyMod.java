@@ -21,10 +21,24 @@ public class AutoTextHotkeyMod extends Mod {
 	}
 
 	void tick(Minecraft mc) {
+		boolean screenOpen = mc.screen != null;
 		for (int i = 0; i < SLOTS; i++) {
 			boolean down = enabled && keys[i].isDown(mc);
-			if (down && !wasDown[i]) ControlsMods.send(mc, texts[i].value);
-			wasDown[i] = down;
+			if (fires(down, wasDown[i], screenOpen)) ControlsMods.send(mc, texts[i].value);
+			wasDown[i] = armed(down, screenOpen);
 		}
+	}
+
+	/** Sends only on a fresh press made in game, with no screen open. */
+	static boolean fires(boolean down, boolean wasDown, boolean screenOpen) {
+		return !screenOpen && down && !wasDown;
+	}
+
+	/**
+	 * While a screen is open the key counts as already held, so a key still down when the screen closes (Enter that sent
+	 * a chat line, Escape, a key typed into a text box) does not send. It must be released and pressed again in game.
+	 */
+	static boolean armed(boolean down, boolean screenOpen) {
+		return screenOpen || down;
 	}
 }
