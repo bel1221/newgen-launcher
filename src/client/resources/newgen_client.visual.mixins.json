@@ -9,6 +9,7 @@
 		"ScreenBlurMixin",
 		"EntityHitboxDebugRendererMixin",
 		"EquipmentLayerRendererMixin",
+		"GuiRenderStateAccessor",
 		"ClientLevelMixin",
 		"DebugRendererMixin",
 		"EmoteCapeLayerMixin",

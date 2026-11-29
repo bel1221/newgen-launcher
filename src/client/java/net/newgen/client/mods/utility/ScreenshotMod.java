@@ -91,7 +91,8 @@ public class ScreenshotMod extends Mod {
 	 */
 	public static void copyImage(File file, boolean announce) {
 		Minecraft mc = Minecraft.getInstance();
-		if (announce) mc.execute(() -> mc.gui.setOverlayMessage(Component.translatable("newgen_client.screenshot.copying"), false));
+		// While a copy is still running a new request starts nothing: it only shows that one is under way.
+		if (announce || ImageClipboard.busy()) mc.execute(() -> mc.gui.setOverlayMessage(Component.translatable("newgen_client.screenshot.copying"), false));
 		ImageClipboard.copy(file, ok -> mc.execute(() -> {
 			if (!ok) mc.keyboardHandler.setClipboard(file.getAbsolutePath());
 			mc.gui.setOverlayMessage(Component.translatable(ok ? "newgen_client.screenshot.copied_image" : "newgen_client.screenshot.copied_path_instead"), false);

@@ -1,6 +1,7 @@
 package net.newgen.client.mods.visual;
 
 import net.minecraft.client.gui.GuiGraphics;
+import net.newgen.client.mixin.visual.GuiRenderStateAccessor;
 import net.newgen.client.core.Mod;
 import net.newgen.client.core.Setting;
 
@@ -28,10 +29,8 @@ public class MenuBlurMod extends Mod {
 	/** Called where vanilla draws the dark layer of in-game screens (inventories, chests, signs, books). */
 	public void blurInGameScreen(GuiGraphics g) {
 		if (!enabled || !inGame.value || strength.get() < 1) return;
-		try {
-			g.blurBeforeThisStratum();
-		} catch (IllegalStateException alreadyBlurred) {
-			// Vanilla allows one blur per frame; a screen that blurred by itself keeps its own.
-		}
+		// Vanilla allows one blur per frame and throws on a second (e.g. a popup over a screen that blurred itself).
+		if (((GuiRenderStateAccessor) g.guiRenderState).newgen$firstStratumAfterBlur() != Integer.MAX_VALUE) return;
+		g.blurBeforeThisStratum();
 	}
 }
