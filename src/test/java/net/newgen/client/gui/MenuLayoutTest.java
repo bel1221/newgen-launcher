@@ -44,6 +44,11 @@ class MenuLayoutTest {
 			return new Panel(w, h, tight, pad, (w - pw) / 2, Math.max(36, (h - ph) / 2), pw, ph);
 		}
 
+		/** The game offers a GUI scale only while the window stays at least 320 x 240 units (GUI 4 on 1280 x 720 is not offered). */
+		static boolean allowed(int windowW, int windowH, int scale) {
+			return windowW / scale >= 320 && windowH / scale >= 240;
+		}
+
 		int right() {
 			return px + pw - pad;
 		}
@@ -51,12 +56,59 @@ class MenuLayoutTest {
 		int profilesX() {
 			return right() - 14 * 2 - 4 - 14 - 4;
 		}
+
+		/** Left of the options area: right of the 92 wide category column. */
+		int contentX() {
+			return px + pad + 92 + pad;
+		}
+
+		int barY() {
+			return py + (tight ? 28 : 32) + pad;
+		}
+
+		int viewTop() {
+			return barY() + 14 + (tight ? 18 : 24);
+		}
+	}
+
+	/** English, Vietnamese: Reset to defaults, Edit in HUD editor. */
+	private static final String[][] FOOT = {{"Reset to defaults", "Edit in HUD editor"}, {"Khôi phục mặc định", "Sửa trong trình chỉnh HUD"}};
+
+	@Test
+	void footerFitsOrMovesIntoTheTitleRow() {
+		for (int[] win : WINDOWS) {
+			for (int scale = 1; scale <= 4; scale++) {
+				if (!Panel.allowed(win[0], win[1], scale)) continue;
+				Panel p = Panel.at(win[0], win[1], scale);
+				for (String[] labels : FOOT) {
+					String at = win[0] + "x" + win[1] + " GUI " + scale + " " + labels[0];
+					int resetW = MenuLayout.footW(width(labels[0], caps), false), editW = MenuLayout.footW(width(labels[1], caps), true);
+					boolean compact = p.tight || !MenuLayout.footerFits(p.contentX(), p.right(), resetW, editW, 8);
+					int bottom = p.py + p.ph - p.pad, viewBottom = compact ? bottom : bottom - 14 - 8;
+					if (!compact) {
+						// The labelled footer: both buttons inside the options area, above the panel's padding.
+						assertTrue(p.contentX() + resetW + 8 + editW <= p.right(), at);
+						assertTrue(bottom - 14 >= viewBottom + 8, at);
+					} else {
+						// Icons in the title row: back (14), gap, mod icon (14), at least 40 of name, then Reset, Edit, switch.
+						int resetX = p.right() - 20 - 8 - 14 - 4 - 14;
+						assertTrue(resetX - 8 >= p.contentX() + 14 + 6 + 18 + 40, at + ": no room for the name");
+					}
+					// The options area keeps room for a section title and at least two rows under a HUD preview.
+					int preview = (p.tight ? 36 : 48) + 12, rowsH = viewBottom - p.viewTop() - preview;
+					assertTrue(rowsH >= 20 + 2 * 24, at + ": options area " + rowsH);
+					System.out.printf("footer %s: compact=%s view=%d rows-under-preview=%d (footer %d of %d)%n", at, compact,
+							viewBottom - p.viewTop(), rowsH, resetW + 8 + editW, p.right() - p.contentX());
+				}
+			}
+		}
 	}
 
 	@Test
 	void everyHeaderTabFitsAtEveryScale() {
 		for (int[] win : WINDOWS) {
 			for (int scale = 1; scale <= 4; scale++) {
+				if (!Panel.allowed(win[0], win[1], scale)) continue;
 				Panel p = Panel.at(win[0], win[1], scale);
 				for (String[] labels : TABS) {
 					int[] w = new int[labels.length];

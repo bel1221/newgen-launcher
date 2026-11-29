@@ -48,4 +48,18 @@ final class MenuLayout {
 		}
 		return last;
 	}
+
+	/**
+	 * Whether "Reset to defaults" and "Edit in HUD editor" (editW 0 when the page has none) fit side by side, with
+	 * gap between them, in a footer from left to right. When they do not (a big GUI scale, Vietnamese), the page
+	 * shows them as icon buttons in its title row instead.
+	 */
+	static boolean footerFits(int left, int right, int resetW, int editW, int gap) {
+		return resetW + (editW > 0 ? gap + editW : 0) <= right - left;
+	}
+
+	/** The labelled footer buttons: the label with 10 either side, and the icon (10 + 5) when it has one. */
+	static int footW(int labelW, boolean icon) {
+		return labelW + 20 + (icon ? 15 : 0);
+	}
 }

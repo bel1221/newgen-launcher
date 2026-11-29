@@ -201,7 +201,7 @@ public class ModsScreen extends Screen {
 	}
 
 	private int viewBottom() {
-		return selected == null ? py + ph - pad : footY() - (tight ? SP_XS : SP_S);
+		return selected == null || compactFoot() ? py + ph - pad : footY() - SP_S;
 	}
 
 	private boolean inView(double my) {
@@ -346,9 +346,28 @@ public class ModsScreen extends Screen {
 		return net.minecraft.client.resources.language.I18n.get("menu.options").replace("...", "").trim();
 	}
 
-	/** Width of the bottom-left button: "Reset to defaults". */
-	private int footW(String label) {
-		return Math.min(Ui.width(label, Ui.CAPS) + 20, right() - contentX());
+	/** Width of the footer's "Reset to defaults" and "Edit in HUD editor" (with its icon). */
+	private static int resetW() {
+		return MenuLayout.footW(Ui.width(Ui.tr("reset"), Ui.CAPS), false);
+	}
+
+	private static int editW() {
+		return MenuLayout.footW(Ui.width(Ui.tr("card.edit_hud"), Ui.CAPS), true);
+	}
+
+	/**
+	 * Reset and Edit in HUD editor as icon buttons in the page's title row instead of a footer: when the GUI has
+	 * little room (the options keep the footer's height) or their labels do not fit side by side (GUI 3, Vietnamese).
+	 */
+	private boolean compactFoot() {
+		return tight || !MenuLayout.footerFits(contentX(), right(), resetW(), canEditHud() ? editW() : 0, SP_S);
+	}
+
+	/** In the compact title row: x of Reset (i = 0) and Edit in HUD editor (i = 1), left of the mod's switch. */
+	private int headActionX(int i) {
+		int end = themeView() ? right() : right() - PILL_W - SP_S;
+		int editX = end - BUTTON_H;
+		return i == 1 ? editX : canEditHud() ? editX - SP_XS - BUTTON_H : end - BUTTON_H;
 	}
 
 	/** Width of the box used by choice, key and text options in a column that is w wide. */
@@ -480,7 +499,7 @@ public class ModsScreen extends Screen {
 		List<Cell> out = new ArrayList<>();
 		int left = contentX(), full = contentRight() - left, top = viewTop() - rowScroll, y = top;
 		if (themeView()) y += PREVIEW_H; // the palette cards come first
-		if (hudPreview() != null) y += HUD_PREVIEW_H + SP_M; // a HUD mod: its element, live, first
+		if (hudPreview() != null) y += hudPreviewH() + SP_M; // a HUD mod: its element, live, first
 		// The page: the mod's own options first (General / Colour when there are many), then its Advanced options
 		// (folded), then the HUD style every element shares (folded), with the rarely used style options in a
 		// further fold. Folding is remembered per mod; nothing is removed and no setting id changes.
@@ -749,7 +768,20 @@ public class ModsScreen extends Screen {
 			int iconX = themeView() ? bx : bx + BUTTON_H + 6;
 			boolean hasIcon = Ui.modIcon(g, selected.id, iconX, by, 14, Ui.TEXT);
 			int nameX = iconX + (hasIcon ? 18 : 2), toggleX = right() - PILL_W;
-			Ui.text(g, Ui.fit(modName(selected), toggleX - 8 - nameX, Ui.TITLE, false), nameX, by + 3, Ui.TEXT, Ui.TITLE);
+			boolean compact = compactFoot();
+			int nameEnd = compact ? headActionX(0) - SP_S : themeView() ? right() : toggleX - SP_S;
+			Ui.text(g, Ui.fit(modName(selected), nameEnd - nameX, Ui.TITLE, false), nameX, by + 3, Ui.TEXT, Ui.TITLE);
+			if (compact) {
+				// Reset and Edit in HUD editor as icons left of the switch; their names show as tooltips.
+				boolean overReset = Ui.inside(mouseX, mouseY, headActionX(0), by, BUTTON_H, BUTTON_H);
+				Ui.button(g, headActionX(0), by, BUTTON_H, BUTTON_H, "", Ui.I_RESET, overReset ? 1f : 0f, Ui.DARK, Ui.CAPS);
+				if (overReset) tip = Ui.tr("reset");
+				if (canEditHud()) {
+					boolean overEdit = Ui.inside(mouseX, mouseY, headActionX(1), by, BUTTON_H, BUTTON_H);
+					Ui.button(g, headActionX(1), by, BUTTON_H, BUTTON_H, "", Ui.I_LAYOUT, overEdit ? 1f : 0f, Ui.DARK, Ui.CAPS);
+					if (overEdit) tip = Ui.tr("card.edit_hud");
+				}
+			}
 			if (!themeView()) Ui.toggle(g, toggleX, by + 2, selected.enabled, Ui.inside(mouseX, mouseY, toggleX - 4, by, PILL_W + 4, BUTTON_H));
 			Ui.text(g, Ui.fit(modDescription(selected), right() - bx, Ui.UI, false), bx, by + BUTTON_H + 5, Ui.DIM, Ui.UI);
 
@@ -797,11 +829,13 @@ public class ModsScreen extends Screen {
 				g.disableScissor();
 			}
 			if (selected.settings.isEmpty()) Ui.centered(g, Ui.tr("options.none"), (contentX() + right()) / 2, viewTop() + 8, Ui.DIM, Ui.UI);
-			button(g, contentX(), footY(), footW(Ui.tr("reset")), Ui.tr("reset"), mouseX, mouseY, Ui.DARK);
-			if (canEditHud()) {
-				String edit = Ui.tr("card.edit_hud");
-				int ew = footW(edit) + 14, ex = contentX() + footW(Ui.tr("reset")) + SP_S;
-				Ui.button(g, ex, footY(), ew, BUTTON_H, edit, Ui.I_LAYOUT, Ui.inside(mouseX, mouseY, ex, footY(), ew, BUTTON_H) ? 1f : 0f, Ui.DARK, Ui.CAPS);
+			if (!compact) {
+				button(g, contentX(), footY(), resetW(), Ui.tr("reset"), mouseX, mouseY, Ui.DARK);
+				if (canEditHud()) {
+					int ex = contentX() + resetW() + SP_S;
+					Ui.button(g, ex, footY(), editW(), BUTTON_H, Ui.tr("card.edit_hud"), Ui.I_LAYOUT,
+							Ui.inside(mouseX, mouseY, ex, footY(), editW(), BUTTON_H) ? 1f : 0f, Ui.DARK, Ui.CAPS);
+				}
 			}
 		}
 
@@ -941,6 +975,11 @@ public class ModsScreen extends Screen {
 
 	private static final int HUD_PREVIEW_H = 48;
 
+	/** The preview strip's height: 48, or 36 when the GUI has little room, so the options under it keep their rows. */
+	private int hudPreviewH() {
+		return tight ? 36 : HUD_PREVIEW_H;
+	}
+
 	/** The element a HUD mod's page previews (in a world only: the element reads the player), or null. */
 	private net.newgen.client.core.HudMod hudPreview() {
 		if (selected == null || themeView() || minecraft.level == null) return null;
@@ -950,7 +989,7 @@ public class ModsScreen extends Screen {
 	/** Draws the element centred in a strip, shrunk to fit; every option change shows at once. */
 	private void hudStrip(GuiGraphics g, int x0, int y) {
 		net.newgen.client.core.HudMod h = hudPreview();
-		int w = contentRight() - x0, sh = HUD_PREVIEW_H - 8;
+		int w = contentRight() - x0, sh = hudPreviewH() - 8;
 		Ui.round(g, x0, y, w, sh, Ui.R_MD, 0x30000000);
 		Ui.ring(g, x0, y, w, sh, Ui.R_MD, Ui.LINE);
 		Ui.text(g, Ui.tr("hud.preview"), x0 + 6, y + 4, Ui.DIM, Ui.CAPS);
@@ -1373,7 +1412,8 @@ public class ModsScreen extends Screen {
 		} else if (!themeView() && left && Ui.inside(mx, my, right() - PILL_W - 4, barY(), PILL_W + 4, BUTTON_H)) {
 			selected.enabled = !selected.enabled;
 			saveChange(selected);
-		} else if (left && Ui.inside(mx, my, contentX(), footY(), footW(Ui.tr("reset")), BUTTON_H)) {
+		} else if (left && (compactFoot() ? Ui.inside(mx, my, headActionX(0), barY(), BUTTON_H, BUTTON_H)
+				: Ui.inside(mx, my, contentX(), footY(), resetW(), BUTTON_H))) {
 			Mod mod = selected;
 			Overlay.confirm(Ui.trf("confirm.reset", modName(mod)), Ui.tr("reset"), () -> {
 				Runnable undo = undoFor(List.of(mod));
@@ -1381,7 +1421,8 @@ public class ModsScreen extends Screen {
 				saveChange(mod);
 				Overlay.toast(Ui.trf("toast.reset", modName(mod)), undo);
 			});
-		} else if (left && canEditHud() && Ui.inside(mx, my, contentX() + footW(Ui.tr("reset")) + SP_S, footY(), footW(Ui.tr("card.edit_hud")) + 14, BUTTON_H)) {
+		} else if (left && canEditHud() && (compactFoot() ? Ui.inside(mx, my, headActionX(1), barY(), BUTTON_H, BUTTON_H)
+				: Ui.inside(mx, my, contentX() + resetW() + SP_S, footY(), editW(), BUTTON_H))) {
 			editInHud(selected);
 		} else if (left && themeView() && inView(my) && previewAt(mx, my) != null) {
 			Setting.Choice palette = (Setting.Choice) setting("palette");
