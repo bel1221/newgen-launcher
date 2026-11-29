@@ -75,7 +75,14 @@ strings! {
     Downloading: "Downloading {}", "Đang tải {}";
     DownloadingGameFiles: "Downloading game files", "Đang tải file game";
     DownloadingMod: "Downloading mod {} ({}/{})", "Đang tải mod {} ({}/{})";
-    ModDownloadSkipped: "Could not download {} ({}); starting without it", "Không tải được {} ({}); game sẽ chạy mà không có mod này";
+    ModDownloadSkipped: "Starting without {}: {}", "Game sẽ chạy mà không có {}: {}";
+    SkipInvalid: "invalid entry in the launcher's list", "mục không hợp lệ trong danh sách của launcher";
+    SkipFailed: "download failed", "tải về thất bại";
+    SkipCorrupt: "the download was corrupted", "file tải về bị lỗi";
+    SkipRequires: "a mod it needs could not be downloaded", "không tải được mod mà nó cần";
+    SkipOutOfTime: "the download took too long", "tải về quá lâu";
+    PlayingWithout: "Game running, without {} (download failed)", "Game đang chạy, không có {} (tải về thất bại)";
+    ModCopyStuck: "Could not remove an unverified copy of {} ({}). Close Minecraft and press Play again.", "Không xoá được bản chưa xác minh của {} ({}). Hãy tắt Minecraft rồi bấm Chơi lại.";
     // Errors the launcher writes
     LoginUnreachable: "Could not reach the login server", "Không kết nối được máy chủ đăng nhập";
     LoginServerError: "Login server error ({})", "Lỗi máy chủ đăng nhập ({})";

@@ -1,7 +1,7 @@
 //! Keeps the player's mods / resource packs / configs identical to the server's list
 //! (README "Manifest format"). Skipped when `manifestUrl` is empty.
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::path::{Component, Path, PathBuf};
 
 use serde::Deserialize;
@@ -65,9 +65,30 @@ pub fn safe_resolve(root: &Path, rel: &str) -> Result<PathBuf, String> {
     Ok(out)
 }
 
+/// Deletes anything in managed folders that isn't on the list (removes old versions and mods
+/// players added themselves). `keep_mods` are file names in `mods` that stay anyway: the mods
+/// the launcher downloads itself (`downloads.rs`), which are not on the server's list.
+fn prune_managed(root: &Path, folders: &[String], mut wanted: HashSet<PathBuf>, keep_mods: &BTreeSet<String>) -> Result<(), String> {
+    let mods = root.join("mods");
+    wanted.extend(keep_mods.iter().filter_map(|name| Path::new(name).file_name()).map(|base| mods.join(base)));
+    for folder in folders {
+        let dir = safe_resolve(root, folder)?;
+        let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            // metadata follows symlinks, like sync.js statSync().isFile()
+            if std::fs::metadata(&path).is_ok_and(|m| m.is_file()) && !wanted.contains(&path) {
+                let _ = std::fs::remove_file(&path);
+            }
+        }
+    }
+    Ok(())
+}
+
 pub async fn sync_files(
     config: &Config,
     root: &Path,
+    keep_mods: &BTreeSet<String>,
     mut on_progress: impl FnMut(Progress),
 ) -> Result<(), String> {
     if config.manifest_url.trim().is_empty() {
@@ -116,20 +137,8 @@ pub async fn sync_files(
         tokio::fs::write(&dest, &data).await.map_err(|e| e.to_string())?;
     }
 
-    // Delete anything in managed folders that isn't on the list
-    // (removes old versions and mods players added themselves).
     let folders = manifest.managed_folders.unwrap_or_else(|| vec!["mods".into()]);
-    for folder in folders {
-        let dir = safe_resolve(root, &folder)?;
-        let Ok(entries) = std::fs::read_dir(&dir) else { continue };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            // metadata follows symlinks, like sync.js statSync().isFile()
-            if std::fs::metadata(&path).is_ok_and(|m| m.is_file()) && !wanted.contains(&path) {
-                let _ = std::fs::remove_file(&path);
-            }
-        }
-    }
+    prune_managed(root, &folders, wanted, keep_mods)?;
 
     on_progress(Progress { task: crate::i18n::tr(crate::i18n::S::FilesUpToDate).into(), current: total, total });
     Ok(())
@@ -150,6 +159,23 @@ mod tests {
         assert!(safe_resolve(root, "/etc/passwd").is_err());
         assert!(safe_resolve(root, "").is_err());
         assert!(safe_resolve(root, ".").is_err());
+    }
+
+    #[test]
+    fn managed_mods_keep_the_downloaded_mods() {
+        let root = std::env::temp_dir().join(format!("newgen-sync-prune-{}", uuid::Uuid::new_v4()));
+        let mods = root.join("mods");
+        std::fs::create_dir_all(&mods).unwrap();
+        for name in ["listed.jar", "downloaded.jar", "added.jar"] {
+            std::fs::write(mods.join(name), name).unwrap();
+        }
+        let wanted: HashSet<PathBuf> = [mods.join("listed.jar")].into();
+        let keep: BTreeSet<String> = ["downloaded.jar".to_string(), "../escape.jar".to_string()].into();
+        prune_managed(&root, &["mods".to_string()], wanted, &keep).unwrap();
+        let mut left: Vec<_> = std::fs::read_dir(&mods).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+        left.sort();
+        assert_eq!(left, ["downloaded.jar", "listed.jar"]);
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]

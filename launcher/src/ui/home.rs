@@ -464,7 +464,7 @@ async fn launch(session: Session, ui: EventSender) -> Result<(), String> {
 
     status(S::CheckingFiles);
     let progress = ui.clone();
-    sync::sync_files(config, paths::game_dir(), move |p| {
+    sync::sync_files(config, paths::game_dir(), &downloads::allowed_names(&config.downloaded_mods), move |p| {
         let _ = progress.send(LauncherEvent::Progress { task: p.task, current: p.current, total: p.total });
     })
     .await?;
@@ -496,34 +496,45 @@ async fn launch(session: Session, ui: EventSender) -> Result<(), String> {
         }
     }
 
-    // Mods we may not rehost come from Modrinth; a failure (offline) never blocks Play
-    let client = downloads::http_client();
+    // Mods we may not rehost come from Modrinth. A failed download (offline, too slow) never
+    // blocks Play: the game starts without it, within one time budget for all of them. Only a
+    // wrong copy under a listed name that can't be removed stops Play (Err from sync).
+    let list = &config.downloaded_mods;
+    let record = paths::downloaded_mods_record();
+    let deadline = tokio::time::Instant::now() + downloads::TOTAL_BUDGET;
     let progress = ui.clone();
-    let skipped = match client {
-        Ok(client) => {
-            downloads::sync(
-                &mods_dir,
-                &config.downloaded_mods,
-                &paths::downloaded_mods_record(),
-                Duration::from_secs(2),
-                move |url| downloads::fetch(client.clone(), url),
-                move |p| drop(progress.send(LauncherEvent::Progress { task: p.task, current: p.current, total: p.total })),
-            )
-            .await
-        }
-        Err(err) => config.downloaded_mods.iter().map(|e| (e.file.clone(), err.clone())).collect(),
+    let on_progress = move |p: sync::Progress| {
+        drop(progress.send(LauncherEvent::Progress { task: p.task, current: p.current, total: p.total }))
     };
-    for (file, reason) in skipped {
-        let line = trf(S::ModDownloadSkipped, &[&file, &reason]);
-        tracing::warn!("{line}");
+    let skipped = match downloads::http_client() {
+        Ok(client) => {
+            let get = move |url| downloads::fetch(client.clone(), url);
+            downloads::sync(&mods_dir, list, &record, Duration::from_secs(2), deadline, get, on_progress).await?
+        }
+        Err(err) => {
+            tracing::warn!("no HTTP client for the downloaded mods: {err}");
+            // Same checks without a network: wrong copies are removed (or Play stops)
+            let get = |_| async { Err::<Vec<u8>, String>("no HTTP client".into()) };
+            downloads::sync(&mods_dir, list, &record, Duration::ZERO, deadline, get, on_progress).await?
+        }
+    };
+    for skip in &skipped {
+        let line = trf(S::ModDownloadSkipped, &[&skip.file, &crate::i18n::tr(skip.reason.text())]);
+        tracing::warn!("{line} [{}]", skip.detail);
         let _ = ui.send(LauncherEvent::Log(line));
     }
+    let without = skipped.iter().map(|s| downloads::display_name(&s.file)).collect::<Vec<_>>().join(", ");
 
     status(S::GettingTicket);
     let join_token = auth::join_token(config, &session).await?;
 
     status(S::StartingMinecraft);
     game::launch(config, &session, join_token, ui.clone()).await?;
-    status(S::GameRunning);
+    if without.is_empty() {
+        status(S::GameRunning);
+    } else {
+        // The one note on the status line that a mod is missing this session
+        let _ = ui.send(LauncherEvent::Status(Text::key(S::PlayingWithout, &[&without])));
+    }
     Ok(())
 }
