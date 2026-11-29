@@ -201,7 +201,7 @@ public class ModsScreen extends Screen {
 	}
 
 	private int viewBottom() {
-		return selected == null ? py + ph - pad : footY() - (tight ? SP_XS : SP_S);
+		return selected == null || compactFoot() ? py + ph - pad : footY() - SP_S;
 	}
 
 	private boolean inView(double my) {
@@ -225,10 +225,23 @@ public class ModsScreen extends Screen {
 		return Math.max(11, Math.min(SIDE_ROW, (bulkTop() - SP_S - barY()) / TABS.length - sideGap()));
 	}
 
-	/** The "NewGen" word after the mark: dropped when the header is too narrow for it and every tab (big GUI scale). */
-	private boolean wordmark() {
-		int tabs = tabW(Ui.tr("mods"), false) + 4 + tabW(optionsLabel(), true) + 4 + tabW(Ui.tr("theme"), true);
-		return px + pad + 18 + Ui.width("NewGen", Ui.TITLE) + 14 + tabs < profilesX() - 4;
+	/** The header tabs: Mods (this screen), Options (the game's own options), Theme (our look and sounds), Keybinds. */
+	private static final int[] TAB_GLYPHS = {Ui.I_GRID, Ui.I_GEAR, Ui.I_PALETTE, Ui.I_KEYBOARD};
+	private static final boolean[] TAB_HAS_ICON = {false, true, true, true};
+
+	private static String[] tabLabels() {
+		return new String[]{Ui.tr("mods"), optionsLabel(), Ui.tr("theme"), Ui.tr("keys")};
+	}
+
+	/**
+	 * Where the tabs go, between the mark and the profile button. The "NewGen" word goes first when it is narrow
+	 * (big GUI scale, long labels), then labels give way to icons; no tab is ever left out.
+	 */
+	private MenuLayout.Tabs tabs() {
+		String[] labels = tabLabels();
+		int[] widths = new int[labels.length];
+		for (int i = 0; i < labels.length; i++) widths[i] = Ui.width(labels[i], Ui.CAPS);
+		return MenuLayout.tabs(px + pad + 18, Ui.width("NewGen", Ui.TITLE), profilesX() - 4, widths, TAB_HAS_ICON);
 	}
 
 	/** Between two sidebar rows: 4, or 2 when the GUI has little room. */
@@ -288,16 +301,6 @@ public class ModsScreen extends Screen {
 		return bulkRect(0)[1];
 	}
 
-	/** The header tab after Theme: the Keybinds page. */
-	private int keysX() {
-		return tabX(2) + tabW(Ui.tr("theme"), true) + 4;
-	}
-
-	/** A header tab sized to its label (and its icon, 10 + 5 wide, when it has one). */
-	private static int tabW(String label, boolean icon) {
-		return Ui.width(label, Ui.CAPS) + 16 + (icon ? 15 : 0);
-	}
-
 	/** A mod's name and description in the game's language (newgen_client.mod.<id>.name / .description), else as written. */
 	private static String modName(Mod mod) {
 		return translated("newgen_client.mod." + mod.id + ".name", mod.name);
@@ -343,17 +346,28 @@ public class ModsScreen extends Screen {
 		return net.minecraft.client.resources.language.I18n.get("menu.options").replace("...", "").trim();
 	}
 
-	/** The header tabs after the name: Mods (this screen), Options (the game's own options), Theme (our look and sounds). */
-	private int tabX(int i) {
-		int x = px + pad + 18 + (wordmark() ? Ui.width("NewGen", Ui.TITLE) + 14 : 4);
-		if (i >= 1) x += tabW(Ui.tr("mods"), false) + 4;
-		if (i >= 2) x += tabW(optionsLabel(), true) + 4;
-		return x;
+	/** Width of the footer's "Reset to defaults" and "Edit in HUD editor" (with its icon). */
+	private static int resetW() {
+		return MenuLayout.footW(Ui.width(Ui.tr("reset"), Ui.CAPS), false);
 	}
 
-	/** Width of the bottom-left button: "Reset to defaults". */
-	private int footW(String label) {
-		return Math.min(Ui.width(label, Ui.CAPS) + 20, right() - contentX());
+	private static int editW() {
+		return MenuLayout.footW(Ui.width(Ui.tr("card.edit_hud"), Ui.CAPS), true);
+	}
+
+	/**
+	 * Reset and Edit in HUD editor as icon buttons in the page's title row instead of a footer: when the GUI has
+	 * little room (the options keep the footer's height) or their labels do not fit side by side (GUI 3, Vietnamese).
+	 */
+	private boolean compactFoot() {
+		return tight || !MenuLayout.footerFits(contentX(), right(), resetW(), canEditHud() ? editW() : 0, SP_S);
+	}
+
+	/** In the compact title row: x of Reset (i = 0) and Edit in HUD editor (i = 1), left of the mod's switch. */
+	private int headActionX(int i) {
+		int end = themeView() ? right() : right() - PILL_W - SP_S;
+		int editX = end - BUTTON_H;
+		return i == 1 ? editX : canEditHud() ? editX - SP_XS - BUTTON_H : end - BUTTON_H;
 	}
 
 	/** Width of the box used by choice, key and text options in a column that is w wide. */
@@ -474,7 +488,7 @@ public class ModsScreen extends Screen {
 	 * One thing in the options view, at its place on screen: an option (setting), a section title (heading), or a
 	 * fold (heading and its fold action as setting; count = the options it holds).
 	 */
-	private record Cell(Setting setting, String heading, int x, int y, int w, int count) {
+	private record Cell(Setting setting, String heading, int x, int y, int w, int count, int h) {
 	}
 
 	/**
@@ -485,7 +499,7 @@ public class ModsScreen extends Screen {
 		List<Cell> out = new ArrayList<>();
 		int left = contentX(), full = contentRight() - left, top = viewTop() - rowScroll, y = top;
 		if (themeView()) y += PREVIEW_H; // the palette cards come first
-		if (hudPreview() != null) y += HUD_PREVIEW_H + SP_M; // a HUD mod: its element, live, first
+		if (hudPreview() != null) y += hudPreviewH() + SP_M; // a HUD mod: its element, live, first
 		// The page: the mod's own options first (General / Colour when there are many), then its Advanced options
 		// (folded), then the HUD style every element shares (folded), with the rarely used style options in a
 		// further fold. Folding is remembered per mod; nothing is removed and no setting id changes.
@@ -533,16 +547,57 @@ public class ModsScreen extends Screen {
 	/** A section title (fold null) or a fold that opens and closes its section; returns the y under it. */
 	private int heading(List<Cell> out, Setting.Action fold, String key, int count, int left, int y, int w) {
 		if (!out.isEmpty()) y += SECTION_GAP; // a section after another gets room above its title
-		out.add(new Cell(fold, Ui.tr(key), left, y, w, count));
+		out.add(new Cell(fold, Ui.tr(key), left, y, w, count, HEAD_H));
 		return y + HEAD_H + SP_XS;
 	}
 
-	/** Lays rows out in cols columns (left to right, then down); returns the y under the last row. */
-	private static int place(List<Cell> out, List<Setting> part, int left, int y, int full, int cols) {
+	/**
+	 * Lays rows out in cols columns (left to right, then down); returns the y under the last row. A row of chips
+	 * (multi-select, order) takes a line of its own across the full width, and its chips wrap under its label when
+	 * they do not fit beside it, so they never run over the next column.
+	 */
+	private int place(List<Cell> out, List<Setting> part, int left, int y, int full, int cols) {
 		if (part.isEmpty()) return y;
-		int c = part.size() < 2 ? 1 : cols, cw = (full - (c - 1) * COLUMN_GAP) / c;
-		for (int i = 0; i < part.size(); i++) out.add(new Cell(part.get(i), null, left + (i % c) * (cw + COLUMN_GAP), y + (i / c) * ROW_H + (ROW_H - ROW_IN) / 2, cw, 0));
-		return y + (part.size() + c - 1) / c * ROW_H;
+		int c = part.size() < 2 ? 1 : cols, cw = (full - (c - 1) * COLUMN_GAP) / c, col = 0, inset = (ROW_H - ROW_IN) / 2;
+		for (Setting s : part) {
+			if (chipRow(s)) {
+				if (col > 0) y += ROW_H;
+				col = 0;
+				int h = MenuLayout.chipsHeight(chipRects(s, left, full), ROW_IN, ROW_IN, CHIP_LINE);
+				out.add(new Cell(s, null, left, y + inset, full, 0, h));
+				y += h + 2 * inset;
+				continue;
+			}
+			out.add(new Cell(s, null, left + col * (cw + COLUMN_GAP), y + inset, cw, 0, ROW_IN));
+			if (++col == c) {
+				col = 0;
+				y += ROW_H;
+			}
+		}
+		return col > 0 ? y + ROW_H : y;
+	}
+
+	/** A line of wrapped chips: a chip and the gap under it. */
+	private static final int CHIP_LINE = BUTTON_H + SP_XS;
+
+	private static boolean chipRow(Setting s) {
+		return s instanceof Setting.Multi || s instanceof Setting.Order;
+	}
+
+	private static List<String> chipValues(Setting s) {
+		return s instanceof Setting.Multi m ? List.of(m.options) : ((Setting.Order) s).items;
+	}
+
+	/**
+	 * Where a chip row's chips go, each {x, dy, w}: on the label's line when they fit after it (room is kept for the
+	 * changed dot, so a click never moves them), else on lines under it.
+	 */
+	private static int[][] chipRects(Setting s, int x, int w) {
+		List<String> values = chipValues(s);
+		int[] widths = new int[values.size()];
+		for (int i = 0; i < widths.length; i++) widths[i] = Ui.width(choiceLabel(values.get(i)), Ui.CAPS) + 12;
+		int labelEnd = x + 10 + Ui.width(settingLabel(s.name), Ui.UI) + SP_S;
+		return MenuLayout.chips(widths, x, x + w, labelEnd, SP_XS, 3, ROW_IN, CHIP_LINE);
 	}
 
 	// ---- the folds of an options page ----
@@ -630,20 +685,19 @@ public class ModsScreen extends Screen {
 
 		// Header: icon and name, the two tabs, the close button.
 		Ui.icon(g, px + pad, py + (header - 14) / 2, 14);
-		if (wordmark()) Ui.text(g, "NewGen", px + pad + 18, py + (header - 7) / 2, Ui.TEXT, Ui.TITLE);
-		String mods = Ui.tr("mods"), options = optionsLabel();
-		Ui.button(g, tabX(0), headY(), tabW(mods, false), BUTTON_H, mods, Ui.inside(mouseX, mouseY, tabX(0), headY(), tabW(mods, false), BUTTON_H),
-				themeView() ? Ui.DARK : Ui.SELECTED, Ui.CAPS);
-		Ui.button(g, tabX(1), headY(), tabW(options, true), BUTTON_H, options, Ui.I_GEAR,
-				Ui.inside(mouseX, mouseY, tabX(1), headY(), tabW(options, true), BUTTON_H) ? 1f : 0f, Ui.DARK, Ui.CAPS);
-		String theme = Ui.tr("theme");
-		Ui.button(g, tabX(2), headY(), tabW(theme, true), BUTTON_H, theme, Ui.I_PALETTE,
-				Ui.inside(mouseX, mouseY, tabX(2), headY(), tabW(theme, true), BUTTON_H) ? 1f : 0f, themeView() ? Ui.SELECTED : Ui.DARK, Ui.CAPS);
-		String keys = Ui.tr("keys");
-		if (keysX() + tabW(keys, true) < profilesX() - 4)
-			Ui.button(g, keysX(), headY(), tabW(keys, true), BUTTON_H, keys, Ui.I_KEYBOARD,
-					Ui.inside(mouseX, mouseY, keysX(), headY(), tabW(keys, true), BUTTON_H) ? 1f : 0f, Ui.DARK, Ui.CAPS);
+		if (tabs().wordmark()) Ui.text(g, "NewGen", px + pad + 18, py + (header - 7) / 2, Ui.TEXT, Ui.TITLE);
 		tip = null;
+		// Mods, Options, Theme, Keybinds: always all four; a narrow header drops the word, then shows icons alone.
+		MenuLayout.Tabs tabs = tabs();
+		String[] labels = tabLabels();
+		for (int i = 0; i < labels.length; i++) {
+			boolean over = Ui.inside(mouseX, mouseY, tabs.x()[i], headY(), tabs.w()[i], BUTTON_H);
+			boolean current = i == 0 ? !themeView() : i == 2 && themeView();
+			int glyph = i == 0 && !tabs.icon()[i] ? -1 : TAB_GLYPHS[i];
+			Ui.button(g, tabs.x()[i], headY(), tabs.w()[i], BUTTON_H, tabs.icon()[i] ? "" : labels[i], glyph, over ? 1f : 0f,
+					current ? Ui.SELECTED : Ui.DARK, Ui.CAPS);
+			if (over && tabs.icon()[i]) tip = labels[i];
+		}
 		// Profiles and the notifications bell sit left of the close button.
 		Ui.button(g, profilesX(), headY(), BUTTON_H, BUTTON_H, "", Ui.I_USER, Ui.inside(mouseX, mouseY, profilesX(), headY(), BUTTON_H, BUTTON_H) ? 1f : 0f, Ui.DARK, Ui.CAPS);
 		if (Ui.inside(mouseX, mouseY, profilesX(), headY(), BUTTON_H, BUTTON_H)) tip = Ui.tr("profiles");
@@ -755,7 +809,20 @@ public class ModsScreen extends Screen {
 			int iconX = themeView() ? bx : bx + BUTTON_H + 6;
 			boolean hasIcon = Ui.modIcon(g, selected.id, iconX, by, 14, Ui.TEXT);
 			int nameX = iconX + (hasIcon ? 18 : 2), toggleX = right() - PILL_W;
-			Ui.text(g, Ui.fit(modName(selected), toggleX - 8 - nameX, Ui.TITLE, false), nameX, by + 3, Ui.TEXT, Ui.TITLE);
+			boolean compact = compactFoot();
+			int nameEnd = compact ? headActionX(0) - SP_S : themeView() ? right() : toggleX - SP_S;
+			Ui.text(g, Ui.fit(modName(selected), nameEnd - nameX, Ui.TITLE, false), nameX, by + 3, Ui.TEXT, Ui.TITLE);
+			if (compact) {
+				// Reset and Edit in HUD editor as icons left of the switch; their names show as tooltips.
+				boolean overReset = Ui.inside(mouseX, mouseY, headActionX(0), by, BUTTON_H, BUTTON_H);
+				Ui.button(g, headActionX(0), by, BUTTON_H, BUTTON_H, "", Ui.I_RESET, overReset ? 1f : 0f, Ui.DARK, Ui.CAPS);
+				if (overReset) tip = Ui.tr("reset");
+				if (canEditHud()) {
+					boolean overEdit = Ui.inside(mouseX, mouseY, headActionX(1), by, BUTTON_H, BUTTON_H);
+					Ui.button(g, headActionX(1), by, BUTTON_H, BUTTON_H, "", Ui.I_LAYOUT, overEdit ? 1f : 0f, Ui.DARK, Ui.CAPS);
+					if (overEdit) tip = Ui.tr("card.edit_hud");
+				}
+			}
 			if (!themeView()) Ui.toggle(g, toggleX, by + 2, selected.enabled, Ui.inside(mouseX, mouseY, toggleX - 4, by, PILL_W + 4, BUTTON_H));
 			Ui.text(g, Ui.fit(modDescription(selected), right() - bx, Ui.UI, false), bx, by + BUTTON_H + 5, Ui.DIM, Ui.UI);
 
@@ -772,12 +839,12 @@ public class ModsScreen extends Screen {
 			if (themeView()) previews(g, contentX(), viewTop() - rowScroll, hot ? mouseX : -1, mouseY);
 			if (hudPreview() != null) hudStrip(g, contentX(), viewTop() - rowScroll);
 			for (Cell cell : cells) {
-				if (cell.y + ROW_H <= viewTop() || cell.y >= viewBottom()) continue;
+				if (cell.y + cell.h <= viewTop() || cell.y >= viewBottom()) continue;
 
 				boolean focused = cell.setting != null && rowMod == selected && rowFocus >= 0 && rowFocus < focusRows.size() && focusRows.get(rowFocus) == cell.setting;
 				if (cell.heading == null) {
 					row(g, cell, hot ? mouseX : -1, mouseY);
-					if (focused) Ui.ring(g, cell.x - 3, cell.y + 1, cell.w + 6, ROW_IN - 2, Ui.R_SM, Ui.ACCENT);
+					if (focused) Ui.ring(g, cell.x - 3, cell.y + 1, cell.w + 6, cell.h - 2, Ui.R_SM, Ui.ACCENT);
 				} else if (cell.setting instanceof Setting.Action fold) {
 					// A fold: arrow, title, how many options it holds, a rule; the whole line opens and closes it.
 					boolean open = isOpen(fold), over = hot && Ui.inside(mouseX, mouseY, cell.x - 3, cell.y, cell.w + 6, HEAD_H);
@@ -803,11 +870,13 @@ public class ModsScreen extends Screen {
 				g.disableScissor();
 			}
 			if (selected.settings.isEmpty()) Ui.centered(g, Ui.tr("options.none"), (contentX() + right()) / 2, viewTop() + 8, Ui.DIM, Ui.UI);
-			button(g, contentX(), footY(), footW(Ui.tr("reset")), Ui.tr("reset"), mouseX, mouseY, Ui.DARK);
-			if (canEditHud()) {
-				String edit = Ui.tr("card.edit_hud");
-				int ew = footW(edit) + 14, ex = contentX() + footW(Ui.tr("reset")) + SP_S;
-				Ui.button(g, ex, footY(), ew, BUTTON_H, edit, Ui.I_LAYOUT, Ui.inside(mouseX, mouseY, ex, footY(), ew, BUTTON_H) ? 1f : 0f, Ui.DARK, Ui.CAPS);
+			if (!compact) {
+				button(g, contentX(), footY(), resetW(), Ui.tr("reset"), mouseX, mouseY, Ui.DARK);
+				if (canEditHud()) {
+					int ex = contentX() + resetW() + SP_S;
+					Ui.button(g, ex, footY(), editW(), BUTTON_H, Ui.tr("card.edit_hud"), Ui.I_LAYOUT,
+							Ui.inside(mouseX, mouseY, ex, footY(), editW(), BUTTON_H) ? 1f : 0f, Ui.DARK, Ui.CAPS);
+				}
 			}
 		}
 
@@ -947,6 +1016,11 @@ public class ModsScreen extends Screen {
 
 	private static final int HUD_PREVIEW_H = 48;
 
+	/** The preview strip's height: 48, or 36 when the GUI has little room, so the options under it keep their rows. */
+	private int hudPreviewH() {
+		return tight ? 36 : HUD_PREVIEW_H;
+	}
+
 	/** The element a HUD mod's page previews (in a world only: the element reads the player), or null. */
 	private net.newgen.client.core.HudMod hudPreview() {
 		if (selected == null || themeView() || minecraft.level == null) return null;
@@ -956,7 +1030,7 @@ public class ModsScreen extends Screen {
 	/** Draws the element centred in a strip, shrunk to fit; every option change shows at once. */
 	private void hudStrip(GuiGraphics g, int x0, int y) {
 		net.newgen.client.core.HudMod h = hudPreview();
-		int w = contentRight() - x0, sh = HUD_PREVIEW_H - 8;
+		int w = contentRight() - x0, sh = hudPreviewH() - 8;
 		Ui.round(g, x0, y, w, sh, Ui.R_MD, 0x30000000);
 		Ui.ring(g, x0, y, w, sh, Ui.R_MD, Ui.LINE);
 		Ui.text(g, Ui.tr("hud.preview"), x0 + 6, y + 4, Ui.DIM, Ui.CAPS);
@@ -1105,7 +1179,7 @@ public class ModsScreen extends Screen {
 	private void row(GuiGraphics g, Cell cell, int mouseX, int mouseY) {
 		Setting setting = cell.setting;
 		int x = cell.x, y = cell.y, cr = x + cell.w, controlX = cr - fieldW(cell.w);
-		if (Ui.inside(mouseX, mouseY, x - 3, y, cell.w + 6, ROW_IN)) Ui.round(g, x - 3, y + 1, cell.w + 6, ROW_IN - 2, 4, 0x10FFFFFF);
+		if (Ui.inside(mouseX, mouseY, x - 3, y, cell.w + 6, cell.h)) Ui.round(g, x - 3, y + 1, cell.w + 6, cell.h - 2, 4, 0x10FFFFFF);
 
 		int extra = extraRow(g, cell, mouseX, mouseY);
 		if (extra >= 0) {
@@ -1288,21 +1362,18 @@ public class ModsScreen extends Screen {
 			onClose();
 			return true;
 		}
-		if (left && Ui.inside(mx, my, tabX(0), headY(), tabW(Ui.tr("mods"), false), BUTTON_H)) {
-			selected = null;
-			return true;
-		}
-		if (left && Ui.inside(mx, my, tabX(2), headY(), tabW(Ui.tr("theme"), true), BUTTON_H)) {
-			selected = themeMod();
-			rowScroll = rowGoal = 0;
-			return true;
-		}
-		if (left && Ui.inside(mx, my, keysX(), headY(), tabW(Ui.tr("keys"), true), BUTTON_H) && keysX() + tabW(Ui.tr("keys"), true) < profilesX() - 4) {
-			minecraft.setScreen(new KeybindsScreen(this));
-			return true;
-		}
-		if (left && Ui.inside(mx, my, tabX(1), headY(), tabW(optionsLabel(), true), BUTTON_H)) {
-			minecraft.setScreen(new OptionsScreen(this, minecraft.options));
+		MenuLayout.Tabs tabs = tabs();
+		for (int i = 0; i < tabs.x().length && left; i++) {
+			if (!Ui.inside(mx, my, tabs.x()[i], headY(), tabs.w()[i], BUTTON_H)) continue;
+			switch (i) {
+				case 0 -> selected = null;
+				case 1 -> minecraft.setScreen(new OptionsScreen(this, minecraft.options));
+				case 2 -> {
+					selected = themeMod();
+					rowScroll = rowGoal = 0;
+				}
+				default -> minecraft.setScreen(new KeybindsScreen(this));
+			}
 			return true;
 		}
 		int sx = px + pad;
@@ -1382,7 +1453,8 @@ public class ModsScreen extends Screen {
 		} else if (!themeView() && left && Ui.inside(mx, my, right() - PILL_W - 4, barY(), PILL_W + 4, BUTTON_H)) {
 			selected.enabled = !selected.enabled;
 			saveChange(selected);
-		} else if (left && Ui.inside(mx, my, contentX(), footY(), footW(Ui.tr("reset")), BUTTON_H)) {
+		} else if (left && (compactFoot() ? Ui.inside(mx, my, headActionX(0), barY(), BUTTON_H, BUTTON_H)
+				: Ui.inside(mx, my, contentX(), footY(), resetW(), BUTTON_H))) {
 			Mod mod = selected;
 			Overlay.confirm(Ui.trf("confirm.reset", modName(mod)), Ui.tr("reset"), () -> {
 				Runnable undo = undoFor(List.of(mod));
@@ -1390,7 +1462,8 @@ public class ModsScreen extends Screen {
 				saveChange(mod);
 				Overlay.toast(Ui.trf("toast.reset", modName(mod)), undo);
 			});
-		} else if (left && canEditHud() && Ui.inside(mx, my, contentX() + footW(Ui.tr("reset")) + SP_S, footY(), footW(Ui.tr("card.edit_hud")) + 14, BUTTON_H)) {
+		} else if (left && canEditHud() && (compactFoot() ? Ui.inside(mx, my, headActionX(1), barY(), BUTTON_H, BUTTON_H)
+				: Ui.inside(mx, my, contentX() + resetW() + SP_S, footY(), editW(), BUTTON_H))) {
 			editInHud(selected);
 		} else if (left && themeView() && inView(my) && previewAt(mx, my) != null) {
 			Setting.Choice palette = (Setting.Choice) setting("palette");
@@ -1408,7 +1481,7 @@ public class ModsScreen extends Screen {
 					}
 					continue;
 				}
-				if (setting == null || !Ui.inside(mx, my, cell.x, cell.y, cell.w, ROW_IN)) continue;
+				if (setting == null || !Ui.inside(mx, my, cell.x, cell.y, cell.w, cell.h)) continue;
 				// The keyboard focus follows the mouse, so Enter acts on the row just clicked.
 				rowMod = selected;
 				rowFocus = rows().indexOf(setting);
@@ -1607,36 +1680,30 @@ public class ModsScreen extends Screen {
 			return tx;
 		}
 		if (s instanceof Setting.Multi m) {
-			int px = cr;
-			for (int i = m.options.length - 1; i >= 0; i--) {
-				String label = choiceLabel(m.options[i]);
-				int w = Ui.width(label, Ui.CAPS) + 12;
-				px -= w;
-				boolean over = Ui.inside(mouseX, mouseY, px, y + 3, w, BUTTON_H);
-				Ui.button(g, px, y + 3, w, BUTTON_H, label, over, m.has(m.options[i]) ? Ui.SELECTED : Ui.DARK, Ui.CAPS);
-				if (m.has(m.options[i])) Ui.round(g, px + 3, y + 9, 2, 2, 1, Ui.ACCENT);
-				px -= 3;
+			int[][] chips = chipRects(s, x, cell.w);
+			for (int i = 0; i < chips.length; i++) {
+				int cx = chips[i][0], cy = y + chips[i][1], w = chips[i][2];
+				boolean over = Ui.inside(mouseX, mouseY, cx, cy, w, BUTTON_H);
+				Ui.button(g, cx, cy, w, BUTTON_H, choiceLabel(m.options[i]), over, m.has(m.options[i]) ? Ui.SELECTED : Ui.DARK, Ui.CAPS);
+				if (m.has(m.options[i])) Ui.round(g, cx + 3, cy + 6, 2, 2, 1, Ui.ACCENT);
 			}
-			return px;
+			return chips.length > 0 && chips[0][1] < ROW_IN ? chips[0][0] : cr; // wrapped: the label has the whole line
 		}
 		if (s instanceof Setting.Order o) {
 			if (o != orderDrag) orderRects.clear();
-			int px = cr, n = o.items.size();
-			int[][] rects = new int[n][];
-			for (int i = n - 1; i >= 0; i--) {
-				String label = choiceLabel(o.items.get(i));
-				int w = Ui.width(label, Ui.CAPS) + 12;
-				px -= w;
-				rects[i] = new int[]{px, y + 3, w, BUTTON_H};
+			int[][] chips = chipRects(s, x, cell.w);
+			int[][] rects = new int[chips.length][];
+			for (int i = 0; i < chips.length; i++) {
+				int cx = chips[i][0], cy = y + chips[i][1], w = chips[i][2];
+				rects[i] = new int[]{cx, cy, w, BUTTON_H};
 				boolean lifted = o == orderDrag && i == orderFrom;
-				Ui.button(g, px, y + 3, w, BUTTON_H, label, Ui.inside(mouseX, mouseY, px, y + 3, w, BUTTON_H), lifted ? Ui.SELECTED : Ui.DARK, Ui.CAPS);
-				px -= 3;
+				Ui.button(g, cx, cy, w, BUTTON_H, choiceLabel(o.items.get(i)), Ui.inside(mouseX, mouseY, cx, cy, w, BUTTON_H), lifted ? Ui.SELECTED : Ui.DARK, Ui.CAPS);
 			}
 			if (o == orderDrag) {
 				orderRects.clear();
 				orderRects.addAll(java.util.Arrays.asList(rects));
 			}
-			return px;
+			return chips.length > 0 && chips[0][1] < ROW_IN ? chips[0][0] : cr;
 		}
 		if (s instanceof Setting.Pick p) {
 			boolean over = Ui.inside(mouseX, mouseY, fx, y + 3, fw, BUTTON_H);
@@ -1701,31 +1768,18 @@ public class ModsScreen extends Screen {
 			if (r.lo != r.hi) rangeTo(v);
 			return true;
 		}
-		if (s instanceof Setting.Multi m) {
-			int px = cr;
-			for (int i = m.options.length - 1; i >= 0; i--) {
-				int w = Ui.width(choiceLabel(m.options[i]), Ui.CAPS) + 12;
-				px -= w;
-				if (Ui.inside(mx, my, px, y + 3, w, BUTTON_H)) {
+		if (chipRow(s)) {
+			int[][] chips = chipRects(s, cell.x, cell.w);
+			for (int i = 0; i < chips.length; i++) {
+				if (!Ui.inside(mx, my, chips[i][0], y + chips[i][1], chips[i][2], BUTTON_H)) continue;
+				if (s instanceof Setting.Multi m) {
 					m.toggle(m.options[i]);
 					saveChange(selected);
-					return true;
-				}
-				px -= 3;
-			}
-			return false;
-		}
-		if (s instanceof Setting.Order o) {
-			int px = cr;
-			for (int i = o.items.size() - 1; i >= 0; i--) {
-				int w = Ui.width(choiceLabel(o.items.get(i)), Ui.CAPS) + 12;
-				px -= w;
-				if (Ui.inside(mx, my, px, y + 3, w, BUTTON_H)) {
-					orderDrag = o;
+				} else {
+					orderDrag = (Setting.Order) s;
 					orderFrom = i;
-					return true;
 				}
-				px -= 3;
+				return true;
 			}
 			return false;
 		}
