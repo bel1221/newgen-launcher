@@ -35,25 +35,20 @@ public class EquipmentLayerRendererMixin {
 	@Unique
 	private static int newgen$overlay = OverlayTexture.NO_OVERLAY;
 
-	@Unique
-	private static final String RENDER_LAYERS = "renderLayers(Lnet/minecraft/client/resources/model/EquipmentClientInfo$LayerType;"
-			+ "Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/client/model/Model;Ljava/lang/Object;Lnet/minecraft/world/item/ItemStack;"
-			+ "Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/resources/Identifier;II)V";
-
-	@Inject(method = RENDER_LAYERS, at = @At("HEAD"))
+	@Inject(method = "renderLayers(Lnet/minecraft/client/resources/model/EquipmentClientInfo$LayerType;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/client/model/Model;Ljava/lang/Object;Lnet/minecraft/world/item/ItemStack;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/resources/Identifier;II)V", at = @At("HEAD"))
 	private void newgen$hurtOverlay(EquipmentClientInfo.LayerType type, ResourceKey<EquipmentAsset> asset, Model<?> model, Object state,
 			ItemStack stack, PoseStack pose, SubmitNodeCollector collector, int light, Identifier texture, int outline, int order, CallbackInfo ci) {
 		newgen$overlay = HitColorMod.I.equipmentOverlay(state);
 	}
 
-	@WrapOperation(method = RENDER_LAYERS, at = @At(value = "INVOKE",
+	@WrapOperation(method = "renderLayers(Lnet/minecraft/client/resources/model/EquipmentClientInfo$LayerType;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/client/model/Model;Ljava/lang/Object;Lnet/minecraft/world/item/ItemStack;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/resources/Identifier;II)V", at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/client/renderer/rendertype/RenderTypes;armorCutoutNoCull(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/renderer/rendertype/RenderType;"))
 	private RenderType newgen$hurtRenderType(Identifier texture, Operation<RenderType> original) {
 		return newgen$overlay != OverlayTexture.NO_OVERLAY ? RenderTypes.entityCutoutNoCullZOffset(texture) : original.call(texture);
 	}
 
 	// ordinal 0 is the base layers' submitModel (1 is the glint, 2 the trim); argument 5 is the overlay.
-	@ModifyArg(method = RENDER_LAYERS, index = 5, at = @At(value = "INVOKE", ordinal = 0,
+	@ModifyArg(method = "renderLayers(Lnet/minecraft/client/resources/model/EquipmentClientInfo$LayerType;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/client/model/Model;Ljava/lang/Object;Lnet/minecraft/world/item/ItemStack;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/resources/Identifier;II)V", index = 5, at = @At(value = "INVOKE", ordinal = 0,
 			target = "Lnet/minecraft/client/renderer/OrderedSubmitNodeCollector;submitModel(Lnet/minecraft/client/model/Model;Ljava/lang/Object;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/rendertype/RenderType;IIILnet/minecraft/client/renderer/texture/TextureAtlasSprite;ILnet/minecraft/client/renderer/feature/ModelFeatureRenderer$CrumblingOverlay;)V"))
 	private int newgen$overlayArg(int overlay) {
 		return newgen$overlay != OverlayTexture.NO_OVERLAY ? newgen$overlay : overlay;
