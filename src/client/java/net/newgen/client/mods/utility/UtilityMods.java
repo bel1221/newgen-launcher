@@ -17,7 +17,6 @@ public final class UtilityMods {
 		Mods.register(CATEGORY, new ShulkerPreviewMod());
 		Mods.register(CATEGORY, new HorseStatsMod());
 		Mods.register(CATEGORY, new WaypointsMod());
-		Mods.register(CATEGORY, new MinimapMod());
 		// Wave 3 utility 1
 		Mods.register(CATEGORY, new DropProtectionMod());
 		Mods.register(CATEGORY, new SlotLockingMod());
