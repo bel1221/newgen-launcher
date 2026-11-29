@@ -6,7 +6,7 @@ import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.newgen.client.mods.controls.HotbarTweaksMod;
+import net.newgen.client.mods.hud.HotbarMod;
 import net.newgen.client.mods.utility.EnchantLabelsMod;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -31,6 +31,6 @@ public class GuiHotbarMixin {
 			index = 2)
 	private int newgen$smoothSelection(int x) {
 		Minecraft mc = Minecraft.getInstance();
-		return mc.player == null ? x : HotbarTweaksMod.selectionX(x, mc.player.getInventory().getSelectedSlot());
+		return mc.player == null ? x : HotbarMod.selectionX(x, mc.player.getInventory().getSelectedSlot());
 	}
 }

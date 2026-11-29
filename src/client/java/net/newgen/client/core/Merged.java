@@ -92,6 +92,15 @@ public final class Merged {
 		add("auto_text_actions", "auto_text_hotkey", "events", (c, p, cs, ps, cOn, pOn) -> {
 			if (cOn && !pOn) ps.addProperty("hotkeys", false);
 		});
+		// 8. Hotbar Tweaks -> Hotbar (Controls -> HUD): "Scroll tweaks". Hotbar off before -> it stays where and as
+		// big as vanilla's (its hide / scale / move go back to their defaults).
+		add("hotbar_tweaks", "hotbar", "scroll_tweaks", (c, p, cs, ps, cOn, pOn) -> {
+			if (!cOn || pOn) return;
+			ps.addProperty("hide", false);
+			ps.addProperty("scale", 1.0);
+			ps.addProperty("offset_x", 0);
+			ps.addProperty("offset_y", 0);
+		});
 	}
 
 	/** Moves every merged mod's entry into its parent; true when the file had any. */

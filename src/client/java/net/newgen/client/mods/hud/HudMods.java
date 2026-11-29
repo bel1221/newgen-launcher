@@ -21,8 +21,7 @@ public final class HudMods {
 	public static final F3DisplayMod F3_DISPLAY = new F3DisplayMod();
 	public static final PotionEffectsMod POTION_EFFECTS = new PotionEffectsMod();
 	// Wave 3 vanilla HUD
-	public static final VanillaPartMod HOTBAR = new VanillaPartMod("hotbar", "Hotbar",
-			"Hide, scale or move the hotbar", 0.5f, 1f);
+	public static final HotbarMod HOTBAR = new HotbarMod();
 	public static final HealthPartMod HEALTH_BAR = new HealthPartMod();
 	public static final HungerPartMod HUNGER_BAR = new HungerPartMod();
 	public static final VanillaPartMod ARMOR_BAR = new VanillaPartMod("armor_bar", "Armor Bar",

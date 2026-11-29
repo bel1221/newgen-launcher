@@ -288,6 +288,57 @@ class MergedTest {
 		assertFalse(bool(m, "events"));
 	}
 
+	// ---- 8. Hotbar <- Hotbar Tweaks ----
+
+	static final String TWEAKS = "\"invert\":true,\"no_wrap\":true,\"disable_scroll\":false,\"smooth\":true,\"smooth_speed\":40";
+	static final String PLACE = "\"hide\":true,\"scale\":1.5,\"offset_x\":20,\"offset_y\":-10";
+
+	static net.newgen.client.mods.hud.HotbarMod hotbar(String json) {
+		return roundTrip(json, net.newgen.client.mods.hud.HotbarMod::new);
+	}
+
+	@Test
+	void hotbarTweaksOnHotbarOff() {
+		var h = hotbar("{\"hotbar\":{\"enabled\":false,\"settings\":{" + PLACE + "}},\"hotbar_tweaks\":{\"enabled\":true,\"settings\":{" + TWEAKS + "}}}");
+		assertTrue(h.enabled);
+		assertTrue(bool(h, "scroll_tweaks"));
+		assertTrue(bool(h, "invert"));
+		assertTrue(bool(h, "no_wrap"));
+		assertTrue(bool(h, "smooth"));
+		assertEquals(40, ((Setting.Num) get(h, "smooth_speed")).get(), 1e-9);
+		assertFalse(h.hide.value, "the hotbar stays as vanilla draws it");
+		assertEquals(1.0, h.scale.get(), 1e-9);
+		assertEquals(0, h.offsetX.get(), 1e-9);
+		assertEquals(0, h.offsetY.get(), 1e-9);
+	}
+
+	@Test
+	void hotbarOnTweaksOff() {
+		var h = hotbar("{\"hotbar\":{\"enabled\":true,\"settings\":{" + PLACE + "}},\"hotbar_tweaks\":{\"enabled\":false,\"settings\":{" + TWEAKS + "}}}");
+		assertTrue(h.enabled);
+		assertFalse(bool(h, "scroll_tweaks"));
+		assertTrue(h.hide.value);
+		assertEquals(1.5, h.scale.get(), 1e-9);
+		assertEquals(20, h.offsetX.get(), 1e-9);
+	}
+
+	@Test
+	void hotbarAndTweaksBothOn() {
+		var h = hotbar("{\"hotbar\":{\"enabled\":true,\"settings\":{" + PLACE + "}},\"hotbar_tweaks\":{\"enabled\":true,\"settings\":{" + TWEAKS + "}}}");
+		assertTrue(h.enabled);
+		assertTrue(bool(h, "scroll_tweaks"));
+		assertTrue(h.hide.value);
+		assertEquals(-10, h.offsetY.get(), 1e-9);
+	}
+
+	@Test
+	void hotbarAndTweaksBothOff() {
+		var h = hotbar("{\"hotbar\":{\"enabled\":false,\"settings\":{" + PLACE + "}},\"hotbar_tweaks\":{\"enabled\":false,\"settings\":{" + TWEAKS + "}}}");
+		assertFalse(h.enabled);
+		assertFalse(bool(h, "scroll_tweaks"));
+		assertTrue(h.hide.value, "its own values wait for it to be turned on");
+	}
+
 	// ---- the menu state ----
 
 	@Test
