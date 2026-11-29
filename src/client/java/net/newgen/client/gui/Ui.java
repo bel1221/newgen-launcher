@@ -201,6 +201,11 @@ public final class Ui {
 	}
 
 	/** y is where the top of a capital letter goes, as with the Minecraft font. */
+	/** A field's selected text (Ctrl+A): a faint accent block behind w units of text drawn at (x, y). */
+	public static void selection(GuiGraphics g, int x, int y, int w) {
+		if (w > 0) round(g, x - 1, y - 2, w + 2, 10, 2, ACCENT & 0xFFFFFF | 0x66000000);
+	}
+
 	public static void text(GuiGraphics g, String s, int x, int y, int color, int face) {
 		g.pose().pushMatrix();
 		g.pose().translate(0, FACE_DY[face]);

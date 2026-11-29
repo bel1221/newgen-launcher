@@ -36,6 +36,7 @@ public class ProfilesScreen extends Screen {
 	private int px, py, pw, ph, scroll, goal;
 	private Profile renaming, menuFor;
 	private String nameText = "";
+	private boolean selectAll; // the name being edited is selected (on opening, or Ctrl+A): typing replaces it
 	private int menuX, menuY;
 	private String tip;
 
@@ -146,7 +147,9 @@ public class ProfilesScreen extends Screen {
 			if (p == renaming) {
 				Ui.round(g, nx - 4, y + 4, nameEnd - nx + 4, BUTTON_H, Ui.R_SM, Ui.DARK);
 				Ui.ring(g, nx - 4, y + 4, nameEnd - nx + 4, BUTTON_H, Ui.R_SM, 0x80FFFFFF);
-				Ui.text(g, Ui.fit(nameText + "_", nameEnd - nx - 4, Ui.UI, true), nx, y + 7, Ui.TEXT, Ui.UI);
+				String shown = Ui.fit(selectAll ? nameText : nameText + "_", nameEnd - nx - 4, Ui.UI, true);
+				if (selectAll) Ui.selection(g, nx, y + 7, Ui.width(shown, Ui.UI));
+				Ui.text(g, shown, nx, y + 7, Ui.TEXT, Ui.UI);
 			} else {
 				String name = Ui.fit(p.name, nameEnd - nx, Ui.CAPS, false);
 				Ui.text(g, name, nx, y + 7, on ? Ui.TEXT : Ui.SOFT, Ui.CAPS);
@@ -224,6 +227,7 @@ public class ProfilesScreen extends Screen {
 	private void startRename(Profile p) {
 		renaming = p;
 		nameText = p.name;
+		selectAll = true;
 	}
 
 	private void finishRename() {
@@ -361,7 +365,16 @@ public class ProfilesScreen extends Screen {
 		if (renaming != null) {
 			if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) finishRename();
 			else if (key == GLFW.GLFW_KEY_ESCAPE) renaming = null;
-			else if (key == GLFW.GLFW_KEY_BACKSPACE && !nameText.isEmpty()) nameText = nameText.substring(0, nameText.offsetByCodePoints(nameText.length(), -1));
+			else if (event.isSelectAll()) selectAll = true;
+			else if (event.isPaste()) {
+				if (selectAll) nameText = "";
+				selectAll = false;
+				for (char c : minecraft.keyboardHandler.getClipboard().toCharArray()) if (c >= ' ' && c != 127 && nameText.length() < 24) nameText += c;
+			} else if (key == GLFW.GLFW_KEY_BACKSPACE && selectAll) {
+				nameText = "";
+				selectAll = false;
+			} else if (key == GLFW.GLFW_KEY_BACKSPACE && !nameText.isEmpty()) nameText = nameText.substring(0, nameText.offsetByCodePoints(nameText.length(), -1));
+			else if (Ui.horizontal(key) != 0) selectAll = false;
 			return true;
 		}
 		if (menuFor != null && key == GLFW.GLFW_KEY_ESCAPE) {
@@ -382,6 +395,8 @@ public class ProfilesScreen extends Screen {
 	@Override
 	public boolean charTyped(CharacterEvent event) {
 		if (renaming == null || !event.isAllowedChatCharacter()) return false;
+		if (selectAll) nameText = "";
+		selectAll = false;
 		if (nameText.length() < 24) nameText += event.codepointAsString();
 		return true;
 	}

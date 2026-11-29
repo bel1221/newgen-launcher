@@ -36,6 +36,7 @@ public class ColorPickerScreen extends Screen {
 	private String dragging = ""; // "sv", "hue", "alpha", "speed"
 	private String hex;
 	private boolean typing;
+	private boolean selectAll; // the hex box opens selected (it is full) and Ctrl+A selects it: typing replaces the code
 
 	public ColorPickerScreen(Screen parent, Setting.Color color, String title) {
 		super(Component.literal(title));
@@ -141,7 +142,8 @@ public class ColorPickerScreen extends Screen {
 		Ui.ring(g, sx, y, 22, 22, 4, Ui.LINE);
 		Ui.round(g, sx + 26, y + 4, w - 26, 14, Ui.R_SM, Ui.DARK);
 		Ui.ring(g, sx + 26, y + 4, w - 26, 14, Ui.R_SM, typing ? 0x80FFFFFF : Ui.LINE);
-		Ui.text(g, "#" + hex + (typing ? "_" : ""), sx + 31, y + 7, Ui.TEXT, Ui.UI);
+		if (typing && selectAll) Ui.selection(g, sx + 31, y + 7, Ui.width("#" + hex, Ui.UI));
+		Ui.text(g, "#" + hex + (typing && !selectAll ? "_" : ""), sx + 31, y + 7, Ui.TEXT, Ui.UI);
 		y += 28;
 		int bw = (w - 4) / 2;
 		Ui.button(g, sx, y, bw, 14, Ui.tr("color.copy"), Ui.inside(mouseX, mouseY, sx, y, bw, 14), Ui.DARK, Ui.CAPS);
@@ -196,7 +198,7 @@ public class ColorPickerScreen extends Screen {
 		if (Ui.inside(mx, my, sqX(), y0, SQ, SQ)) dragging = "sv";
 		else if (Ui.inside(mx, my, hueX() - 2, y0, STRIP + 4, SQ)) dragging = "hue";
 		else if (Ui.inside(mx, my, alphaX() - 2, y0, STRIP + 4, SQ)) dragging = "alpha";
-		else if (Ui.inside(mx, my, sx + 26, y0 + 4, w - 26, 14)) typing = true;
+		else if (Ui.inside(mx, my, sx + 26, y0 + 4, w - 26, 14)) typing = selectAll = true;
 		else if (Ui.inside(mx, my, sx, y0 + 28, (w - 4) / 2, 14)) minecraft.keyboardHandler.setClipboard("#" + String.format("%08X", color.value));
 		else if (Ui.inside(mx, my, sx + w - (w - 4) / 2, y0 + 28, (w - 4) / 2, 14)) paste(minecraft.keyboardHandler.getClipboard());
 		else if (Ui.inside(mx, my, sx + w - 24, y0 + 76, 24, 14)) color.chroma = !color.chroma;
@@ -275,7 +277,11 @@ public class ColorPickerScreen extends Screen {
 			return true;
 		}
 		if (typing) {
-			if (event.key() == GLFW.GLFW_KEY_BACKSPACE && !hex.isEmpty()) hex = hex.substring(0, hex.length() - 1);
+			if (event.isSelectAll()) selectAll = true;
+			else if (event.key() == GLFW.GLFW_KEY_BACKSPACE && selectAll) {
+				hex = "";
+				selectAll = false;
+			} else if (event.key() == GLFW.GLFW_KEY_BACKSPACE && !hex.isEmpty()) hex = hex.substring(0, hex.length() - 1);
 			else if (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_ESCAPE) {
 				typing = false;
 				paste(hex);
@@ -289,6 +295,8 @@ public class ColorPickerScreen extends Screen {
 	public boolean charTyped(CharacterEvent event) {
 		if (!typing) return false;
 		String c = event.codepointAsString().toUpperCase();
+		if (selectAll && c.length() == 1 && Character.digit(c.charAt(0), 16) >= 0) hex = ""; // a digit typed over the selection replaces the code
+		selectAll = false;
 		if (c.length() == 1 && Character.digit(c.charAt(0), 16) >= 0 && hex.length() < 8) {
 			hex += c;
 			if (hex.length() == 8 || hex.length() == 6) paste(hex);

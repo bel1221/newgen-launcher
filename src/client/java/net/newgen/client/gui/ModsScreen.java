@@ -50,12 +50,16 @@ public class ModsScreen extends Screen {
 	/** The state chips over the grid. */
 	private static final String[] STATES = {"state.all", "state.on", "state.off"};
 
-	private static final int TOAST_H = 32, PAD = 8, HEADER = 28, SIDE_W = 92, SIDE_ROW = 16, GAP = 6, HEAD_H = 14;
+	/** The one spacing scale of this menu: every gap, padding and margin is one of these. */
+	private static final int SP_XS = 4, SP_S = 8, SP_M = 12, SP_L = 16, SP_XL = 24;
+	/** Room above a section title that follows other rows. */
+	private static final int SECTION_GAP = SP_L;
+	private static final int TOAST_H = 32, SIDE_W = 92, SIDE_ROW = 18, GAP = SP_S, HEAD_H = 16;
 	/** An option row: a 22-unit slot (room between switches), its contents laid out in the middle 20 (ROW_IN). */
-	private static final int ROW_H = 22, ROW_IN = 20;
+	private static final int ROW_H = 24, ROW_IN = 20;
 	/** A card: icon and name (TOP_H), then the Options strip and the Enabled/Disabled strip (STRIP each). */
-	private static final int TOP_H = 38, STRIP = 14, CARD_H = 56, RESULT_H = 14;
-	private static final int PILL_W = 20, SWATCH = 10, HEX_W = 80, BUTTON_H = 14, COLUMN_GAP = 14;
+	private static final int TOP_H = 38, STRIP = 14, CARD_H = 56, RESULT_H = 16;
+	private static final int PILL_W = 20, SWATCH = 10, HEX_W = 80, BUTTON_H = 14, COLUMN_GAP = SP_XL;
 	/** FAINT is for dividing lines and the scroll track, STRIP_BG under a card's Options strip. */
 	private static final int FAINT = 0x18FFFFFF, STRIP_BG = 0x14000000;
 
@@ -64,6 +68,12 @@ public class ModsScreen extends Screen {
 
 	private final Screen parent;      // where Esc goes; null = back into the game
 	private int px, py, pw, ph;       // panel position and size
+	/**
+	 * Panel padding and header height: 12 and 32 on the spacing scale, 8 and 28 when the GUI has little room
+	 * (under 280 x 400 units: GUI scale 3-4 on 1280 x 720, 4 on 1920 x 1080), so the options area keeps its rows.
+	 */
+	private int pad = SP_M, header = 32;
+	private boolean tight;
 	private int columns;
 	private String search = "";
 	private int gridScroll, rowScroll; // pixels scrolled in each view
@@ -74,6 +84,17 @@ public class ModsScreen extends Screen {
 	private Mod rowMod;               // the mod rowFocus belongs to
 	private Setting.Num dragging;     // slider being dragged, if any
 	private int dragX, dragW;         // where that slider is
+	private double dragGrab;          // how far from the knob's centre it was grabbed (0 = the knob jumped to the mouse)
+	/**
+	 * Ctrl+A: the field whose whole text is selected, the setting being typed into or SEARCH. Tied to its field, so a
+	 * selection never carries over to another one; selectAll() is true only while that field is the one typed into.
+	 */
+	private Object selOwner;
+	private static final Object SEARCH = new Object();
+
+	private boolean selectAll() {
+		return selOwner != null && selOwner == (typing != null ? typing : selected == null ? SEARCH : null);
+	}
 	private Setting.Key listening;    // key setting waiting for a key press, if any
 	private Setting typing;           // text or colour setting being typed into, if any
 	private String hex = "";          // the hex digits typed so far, while typing is a colour
@@ -121,8 +142,11 @@ public class ModsScreen extends Screen {
 		// 20 units of margin at every scale; the top stays below the 32 high toast column (tutorial hints) so the close
 		// button is never under a toast.
 		// Never below a usable minimum: on a tiny window or a huge GUI scale the panel overflows rather than turning negative.
-		pw = Math.max(240, Math.min(500, width - 40));
-		ph = Math.max(120, Math.min(310, height - TOAST_H - 12));
+		tight = height < 280 || width < 400;
+		pad = tight ? SP_S : SP_M;
+		header = tight ? 28 : 32;
+		pw = Math.max(240, Math.min(560, width - 40));
+		ph = Math.max(120, Math.min(340, height - TOAST_H - 12));
 		px = (width - pw) / 2;
 		py = Math.max(TOAST_H + 4, (height - ph) / 2);
 		columns = Math.max(1, (contentRight() - contentX() + GAP) / (96 + GAP));
@@ -131,12 +155,12 @@ public class ModsScreen extends Screen {
 	// ---- layout helpers ----
 
 	private int right() {
-		return px + pw - PAD;
+		return px + pw - pad;
 	}
 
 	/** Left edge of the grid / options area: right of the category column, or the full panel on the Theme tab. */
 	private int contentX() {
-		return themeView() ? px + PAD : px + PAD + SIDE_W + PAD;
+		return themeView() ? px + pad : px + pad + SIDE_W + pad;
 	}
 
 	/** The Theme card lives on its own header tab, not in the grid: it is always on and only has settings. */
@@ -155,28 +179,29 @@ public class ModsScreen extends Screen {
 
 	/** Right edge of the scrolling content; leaves room for the scroll bar. */
 	private int contentRight() {
-		return right() - 7;
+		return right() - SP_S; // room for the scroll bar (3 wide at the right edge)
 	}
 
 	private int headY() {
-		return py + (HEADER - BUTTON_H) / 2;
+		return py + (header - BUTTON_H) / 2;
 	}
 
 	/** Top of the row under the header: the chips and search, or the back button, name and switch. */
 	private int barY() {
-		return py + HEADER + PAD;
+		return py + header + pad;
 	}
 
 	private int viewTop() {
-		return barY() + BUTTON_H + (selected == null ? GAP : 18);
+		// Grid: one gap under the chips. Options: the description line (at +5, 7 high) and a gap under it.
+		return barY() + BUTTON_H + (selected == null ? SP_M : tight ? 18 : SP_XL);
 	}
 
 	private int footY() {
-		return py + ph - PAD - BUTTON_H;
+		return py + ph - pad - BUTTON_H;
 	}
 
 	private int viewBottom() {
-		return selected == null ? py + ph - PAD : footY() - 4;
+		return selected == null ? py + ph - pad : footY() - (tight ? SP_XS : SP_S);
 	}
 
 	private boolean inView(double my) {
@@ -197,17 +222,22 @@ public class ModsScreen extends Screen {
 
 	/** Sidebar rows: 16 high, squeezed (down to 11) when a small window leaves less room above All on / All off. */
 	private int sideRow() {
-		return Math.max(11, Math.min(SIDE_ROW, (bulkTop() - 4 - barY()) / TABS.length - 2));
+		return Math.max(11, Math.min(SIDE_ROW, (bulkTop() - SP_S - barY()) / TABS.length - sideGap()));
 	}
 
 	/** The "NewGen" word after the mark: dropped when the header is too narrow for it and every tab (big GUI scale). */
 	private boolean wordmark() {
 		int tabs = tabW(Ui.tr("mods"), false) + 4 + tabW(optionsLabel(), true) + 4 + tabW(Ui.tr("theme"), true);
-		return px + PAD + 18 + Ui.width("NewGen", Ui.TITLE) + 14 + tabs < profilesX() - 4;
+		return px + pad + 18 + Ui.width("NewGen", Ui.TITLE) + 14 + tabs < profilesX() - 4;
+	}
+
+	/** Between two sidebar rows: 4, or 2 when the GUI has little room. */
+	private int sideGap() {
+		return tight ? 2 : SP_XS;
 	}
 
 	private int sideRowY(int i) {
-		return barY() + i * (sideRow() + 2);
+		return barY() + i * (sideRow() + sideGap());
 	}
 
 	private int stateW(int i) {
@@ -216,7 +246,7 @@ public class ModsScreen extends Screen {
 
 	private int stateX(int i) {
 		int x = contentX();
-		for (int k = 0; k < i; k++) x += stateW(k) + 4;
+		for (int k = 0; k < i; k++) x += stateW(k) + SP_XS;
 		return x;
 	}
 
@@ -225,16 +255,16 @@ public class ModsScreen extends Screen {
 	}
 
 	private int sortX() {
-		return stateX(STATES.length) + 2;
+		return stateX(STATES.length) + SP_XS;
 	}
 
 	private int searchX() {
-		return sortX() + sortW() + 4;
+		return sortX() + sortW() + SP_S;
 	}
 
 	/** The sidebar's foot: Edit HUD layout (in a world), and above it All on / All off for the current tab. */
 	private int editY() {
-		return py + ph - PAD - 4 - BUTTON_H;
+		return py + ph - pad - SP_XS - BUTTON_H;
 	}
 
 	private int bulkY() {
@@ -248,7 +278,7 @@ public class ModsScreen extends Screen {
 
 	/** {x, y, w} of All on (i = 0) and All off (i = 1). */
 	private int[] bulkRect(int i) {
-		int sx = px + PAD;
+		int sx = px + pad;
 		if (bulkStacked()) return new int[]{sx + 4, bulkY() - (1 - i) * (BUTTON_H + 4), SIDE_W - 8};
 		int w = (SIDE_W - 12) / 2;
 		return new int[]{sx + 4 + i * (w + 4), bulkY(), w};
@@ -315,7 +345,7 @@ public class ModsScreen extends Screen {
 
 	/** The header tabs after the name: Mods (this screen), Options (the game's own options), Theme (our look and sounds). */
 	private int tabX(int i) {
-		int x = px + PAD + 18 + (wordmark() ? Ui.width("NewGen", Ui.TITLE) + 14 : 4);
+		int x = px + pad + 18 + (wordmark() ? Ui.width("NewGen", Ui.TITLE) + 14 : 4);
 		if (i >= 1) x += tabW(Ui.tr("mods"), false) + 4;
 		if (i >= 2) x += tabW(optionsLabel(), true) + 4;
 		return x;
@@ -338,12 +368,13 @@ public class ModsScreen extends Screen {
 
 	/** The slider's track: its control width less room for the value (as wide as the longest value it can show). */
 	private static int trackW(int w, Setting.Num num) {
-		int vw = Math.max(Ui.width(numText(num, num.min), Ui.CAPS), Ui.width(numText(num, num.max), Ui.CAPS));
+		int vw = Math.max(Ui.width(num.text(num.min), Ui.CAPS), Ui.width(num.text(num.max), Ui.CAPS));
 		return Math.max(16, sliderW(w) + 30 - vw - 6);
 	}
 
-	private static String numText(Setting.Num num, double v) {
-		return num.step >= 1 ? String.valueOf((int) v) : String.format("%.1f", v);
+	/** Where a slider's knob centre is: from 4 inside one end of its track to 4 inside the other. */
+	private static int knobX(int trackX, int trackW, double fraction) {
+		return trackX + 4 + (int) Math.round(fraction * (trackW - 8));
 	}
 
 	private static int sliderW(int w) {
@@ -411,7 +442,9 @@ public class ModsScreen extends Screen {
 		selected = mod;
 		Mods.seen.add(mod.id);
 		rowScroll = rowGoal = 0;
+		selOwner = null;
 		if (focusOn == null) return;
+		unfold(focusOn); // an option inside a folded section opens it
 		for (Cell c : cells()) {
 			if (c.setting != focusOn) continue;
 			rowGoal = Math.max(0, c.y - viewTop() - ROW_H * 2);
@@ -437,8 +470,11 @@ public class ModsScreen extends Screen {
 		};
 	}
 
-	/** One thing in the options view: an option (setting) or a section heading (heading), at its place on screen. */
-	private record Cell(Setting setting, String heading, int x, int y, int w) {
+	/**
+	 * One thing in the options view, at its place on screen: an option (setting), a section title (heading), or a
+	 * fold (heading and its fold action as setting; count = the options it holds).
+	 */
+	private record Cell(Setting setting, String heading, int x, int y, int w, int count) {
 	}
 
 	/**
@@ -449,40 +485,128 @@ public class ModsScreen extends Screen {
 		List<Cell> out = new ArrayList<>();
 		int left = contentX(), full = contentRight() - left, top = viewTop() - rowScroll, y = top;
 		if (themeView()) y += PREVIEW_H; // the palette cards come first
-		if (hudPreview() != null) y += HUD_PREVIEW_H; // a HUD mod: its element, live, first
-		boolean sections = selected.settings.size() > 6;
-		int cols = sections && full >= 300 ? 2 : 1;
-		int colW = (full - (cols - 1) * COLUMN_GAP) / cols;
-		// A HUD element's shared style options (and Apply to all / Copy from) go in their own last section, Style.
-		java.util.Set<Setting> style = new java.util.HashSet<>();
-		for (net.newgen.client.core.HudMod h : new net.newgen.client.core.HudMod[]{selected instanceof net.newgen.client.core.HudMod hm ? hm : null, selected.hud}) {
-			if (h == null) continue;
-			style.addAll(h.style);
-			for (Setting s : selected.settings) if (s instanceof Setting.Action && (s.id.endsWith("apply_all") || s.id.endsWith("copy_from"))) style.add(s);
+		if (hudPreview() != null) y += HUD_PREVIEW_H + SP_M; // a HUD mod: its element, live, first
+		// The page: the mod's own options first (General / Colour when there are many), then its Advanced options
+		// (folded), then the HUD style every element shares (folded), with the rarely used style options in a
+		// further fold. Folding is remembered per mod; nothing is removed and no setting id changes.
+		List<Setting> own = new ArrayList<>(), colours = new ArrayList<>(), advanced = new ArrayList<>(),
+				style = new ArrayList<>(), more = new ArrayList<>();
+		for (Setting s : selected.settings) {
+			if (s instanceof Setting.Hidden) continue;
+			switch (group(s)) {
+				case STYLE -> style.add(s);
+				case MORE_STYLE -> more.add(s);
+				case ADVANCED -> advanced.add(s);
+				default -> (s instanceof Setting.Color ? colours : own).add(s);
+			}
 		}
-		for (int pass = 0; pass < 3; pass++) {
-			List<Setting> part = new ArrayList<>();
-			for (Setting s : selected.settings) {
-				if (s instanceof Setting.Hidden) continue;
-				if (style.contains(s)) {
-					if (pass == 2) part.add(s);
-				} else if (sections ? s instanceof Setting.Color == (pass == 1) : pass == 0) part.add(s);
+		boolean sections = own.size() + colours.size() > 6;
+		if (!sections) {
+			own.addAll(colours); // a short page keeps its options in their own order, without headings
+			own.sort(java.util.Comparator.comparingInt(selected.settings::indexOf));
+			colours.clear();
+		}
+		int cols = full >= 300 ? 2 : 1;
+		if (sections && !own.isEmpty()) y = heading(out, null, "section.general", 0, left, y, full);
+		y = place(out, own, left, y, full, sections ? cols : 1);
+		if (!colours.isEmpty()) y = heading(out, null, "section.colour", 0, left, y, full);
+		// The Colour section is one column: its rows carry a label, a swatch and a code, and need the width.
+		y = place(out, colours, left, y, full, 1);
+		if (!advanced.isEmpty()) {
+			y = heading(out, foldAdvanced, "section.advanced", advanced.size(), left, y, full);
+			if (isOpen(foldAdvanced)) y = place(out, advanced, left, y, full, cols);
+		}
+		if (!style.isEmpty() || !more.isEmpty()) {
+			y = heading(out, foldStyle, "section.style", style.size() + more.size(), left, y, full);
+			if (isOpen(foldStyle)) {
+				y = place(out, style, left, y, full, cols);
+				if (!more.isEmpty()) {
+					y = heading(out, foldMore, "section.more_style", more.size(), left, y, full);
+					if (isOpen(foldMore)) y = place(out, more, left, y, full, cols);
+				}
 			}
-			if (part.isEmpty()) continue;
-			if (sections || pass == 2) {
-				if (!out.isEmpty()) y += 8; // a section after another gets room above its title
-				out.add(new Cell(null, Ui.tr(pass == 0 ? "section.general" : pass == 1 ? "section.colour" : "section.style"), left, y, full));
-				y += HEAD_H;
-			}
-			// The Colour section is one column: its rows carry a label, a swatch and a code, and need the width.
-			int c = pass == 1 ? 1 : cols, cw = pass == 1 ? full : colW;
-			for (int i = 0; i < part.size(); i++) {
-				out.add(new Cell(part.get(i), null, left + (i % c) * (cw + COLUMN_GAP), y + (i / c) * ROW_H + 1, cw));
-			}
-			y += (part.size() + c - 1) / c * ROW_H;
 		}
 		rowsHeight = y - top;
 		return out;
+	}
+
+	/** A section title (fold null) or a fold that opens and closes its section; returns the y under it. */
+	private int heading(List<Cell> out, Setting.Action fold, String key, int count, int left, int y, int w) {
+		if (!out.isEmpty()) y += SECTION_GAP; // a section after another gets room above its title
+		out.add(new Cell(fold, Ui.tr(key), left, y, w, count));
+		return y + HEAD_H + SP_XS;
+	}
+
+	/** Lays rows out in cols columns (left to right, then down); returns the y under the last row. */
+	private static int place(List<Cell> out, List<Setting> part, int left, int y, int full, int cols) {
+		if (part.isEmpty()) return y;
+		int c = part.size() < 2 ? 1 : cols, cw = (full - (c - 1) * COLUMN_GAP) / c;
+		for (int i = 0; i < part.size(); i++) out.add(new Cell(part.get(i), null, left + (i % c) * (cw + COLUMN_GAP), y + (i / c) * ROW_H + (ROW_H - ROW_IN) / 2, cw, 0));
+		return y + (part.size() + c - 1) / c * ROW_H;
+	}
+
+	// ---- the folds of an options page ----
+
+	private static final int OWN = 0, ADVANCED = 1, STYLE = 2, MORE_STYLE = 3;
+	/** Open folds, as "mod id#fold": kept for the session, so a page comes back as it was left. Folded by default. */
+	private static final java.util.Set<String> OPEN_FOLDS = new java.util.HashSet<>();
+	// The folds are rows like options (Tab / arrows reach them, Enter or a click opens them); they store nothing.
+	private final Setting.Action foldAdvanced = new Setting.Action("advanced", "Advanced", "", () -> {});
+	private final Setting.Action foldStyle = new Setting.Action("style", "Style", "", () -> {});
+	private final Setting.Action foldMore = new Setting.Action("more_style", "More style", "", () -> {});
+
+	private boolean isFold(Setting s) {
+		return s == foldAdvanced || s == foldStyle || s == foldMore;
+	}
+
+	private boolean isOpen(Setting.Action fold) {
+		return OPEN_FOLDS.contains(selected.id + "#" + fold.id);
+	}
+
+	private void toggle(Setting.Action fold) {
+		String k = selected.id + "#" + fold.id;
+		if (!OPEN_FOLDS.remove(k)) OPEN_FOLDS.add(k);
+		Ui.sound("press");
+	}
+
+	/** Which part of the selected mod's page an option is on. */
+	private int group(Setting s) {
+		// The mod's HUD elements: itself when it is one, and its indicator (no array: this runs for every row each frame).
+		int g = styleGroup(selected instanceof net.newgen.client.core.HudMod hm ? hm : null, s);
+		if (g < 0) g = styleGroup(selected.hud, s);
+		return g >= 0 ? g : s.advanced ? ADVANCED : OWN;
+	}
+
+	/** STYLE or MORE_STYLE when s is one of h's shared style options (or its Apply to all / Copy from), else -1. */
+	static int styleGroup(net.newgen.client.core.HudMod h, Setting s) {
+		if (h == null) return -1;
+		// The look every element shares, most used first: scale, text, background, border; Apply to all / Copy from.
+		if (s == h.scale || s == h.textColor || s == h.textShadow || s == h.background || s == h.bgColor || s == h.border || s == h.borderColor)
+			return STYLE;
+		if (s == h.labelText || h.style.contains(s)) return MORE_STYLE;
+		if (s instanceof Setting.Action && (s.id.endsWith("apply_all") || s.id.endsWith("copy_from"))) return STYLE;
+		return -1;
+	}
+
+	/** Opens the folds an option is in (a search result inside one). */
+	private void unfold(Setting s) {
+		int g = group(s);
+		if (g == ADVANCED) OPEN_FOLDS.add(selected.id + "#" + foldAdvanced.id);
+		if (g == STYLE || g == MORE_STYLE) OPEN_FOLDS.add(selected.id + "#" + foldStyle.id);
+		if (g == MORE_STYLE) OPEN_FOLDS.add(selected.id + "#" + foldMore.id);
+	}
+
+	/** A fold's arrow: right when closed, down when open (5 units, drawn with fills: no glyph needed). */
+	private static void caret(GuiGraphics g, int x, int y, boolean open, int color) {
+		if (open) {
+			g.fill(x, y + 1, x + 5, y + 2, color);
+			g.fill(x + 1, y + 2, x + 4, y + 3, color);
+			g.fill(x + 2, y + 3, x + 3, y + 4, color);
+		} else {
+			g.fill(x + 1, y, x + 2, y + 5, color);
+			g.fill(x + 2, y + 1, x + 3, y + 4, color);
+			g.fill(x + 3, y + 2, x + 4, y + 3, color);
+		}
 	}
 
 	private static String keyName(Setting.Key key) {
@@ -502,11 +626,11 @@ public class ModsScreen extends Screen {
 	@Override
 	public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
 		Ui.panel(g, px, py, pw, ph);
-		g.fill(px + 1, py + HEADER, px + pw - 1, py + HEADER + 1, FAINT);
+		g.fill(px + 1, py + header, px + pw - 1, py + header + 1, FAINT);
 
 		// Header: icon and name, the two tabs, the close button.
-		Ui.icon(g, px + PAD, py + (HEADER - 14) / 2, 14);
-		if (wordmark()) Ui.text(g, "NewGen", px + PAD + 18, py + (HEADER - 7) / 2, Ui.TEXT, Ui.TITLE);
+		Ui.icon(g, px + pad, py + (header - 14) / 2, 14);
+		if (wordmark()) Ui.text(g, "NewGen", px + pad + 18, py + (header - 7) / 2, Ui.TEXT, Ui.TITLE);
 		String mods = Ui.tr("mods"), options = optionsLabel();
 		Ui.button(g, tabX(0), headY(), tabW(mods, false), BUTTON_H, mods, Ui.inside(mouseX, mouseY, tabX(0), headY(), tabW(mods, false), BUTTON_H),
 				themeView() ? Ui.DARK : Ui.SELECTED, Ui.CAPS);
@@ -529,9 +653,9 @@ public class ModsScreen extends Screen {
 				Ui.inside(mouseX, mouseY, right() - BUTTON_H, headY(), BUTTON_H, BUTTON_H) ? 1f : 0f, Ui.DARK, Ui.CAPS);
 
 		// Left column: the categories with their counts, and Edit HUD layout at its foot (not on the Theme tab).
-		int sx = px + PAD;
+		int sx = px + pad;
 		if (!themeView()) {
-		Ui.round(g, sx, barY() - 2, SIDE_W, py + ph - PAD - (barY() - 2), Ui.R_MD, Ui.CARD);
+		Ui.round(g, sx, barY() - 2, SIDE_W, py + ph - pad - (barY() - 2), Ui.R_MD, Ui.CARD);
 		for (int t = 0; t < TABS.length; t++) {
 			int y = sideRowY(t);
 			boolean on = selected == null && t == tab, over = Ui.inside(mouseX, mouseY, sx + 2, y, SIDE_W - 4, sideRow());
@@ -575,7 +699,11 @@ public class ModsScreen extends Screen {
 				field(g, fx, barY(), fw, !search.isEmpty());
 				Ui.glyph(g, Ui.I_SEARCH, fx + 5, barY() + 3, 8, Ui.DIM);
 				if (search.isEmpty()) Ui.text(g, Ui.fit(Ui.tr("search.all"), fw - 24, Ui.UI, false), fx + 17, barY() + 3, Ui.DIM, Ui.UI);
-				else Ui.text(g, Ui.fit(search + "_", fw - 24, Ui.UI, true), fx + 17, barY() + 3, Ui.TEXT, Ui.UI);
+				else {
+					String shown = Ui.fit(selectAll() && typing == null ? search : search + "_", fw - 24, Ui.UI, true);
+					if (selectAll() && typing == null) Ui.selection(g, fx + 17, barY() + 3, Ui.width(shown, Ui.UI));
+					Ui.text(g, shown, fx + 17, barY() + 3, Ui.TEXT, Ui.UI);
+				}
 			}
 
 			List<Mod> list = shown();
@@ -633,6 +761,7 @@ public class ModsScreen extends Screen {
 
 			List<Cell> cells = cells();
 			content = rowsHeight;
+			List<Setting> focusRows = rowsOf(cells); // once a frame (it was rebuilt for every row drawn)
 			rowGoal = limit(rowGoal, content);
 			int next = limit(Overlay.approach(rowScroll, rowGoal), content);
 			if (rowScroll != next) {
@@ -645,10 +774,25 @@ public class ModsScreen extends Screen {
 			for (Cell cell : cells) {
 				if (cell.y + ROW_H <= viewTop() || cell.y >= viewBottom()) continue;
 
-				if (cell.setting != null) {
+				boolean focused = cell.setting != null && rowMod == selected && rowFocus >= 0 && rowFocus < focusRows.size() && focusRows.get(rowFocus) == cell.setting;
+				if (cell.heading == null) {
 					row(g, cell, hot ? mouseX : -1, mouseY);
-					if (rowMod == selected && rowFocus >= 0 && rowFocus < rows().size() && rows().get(rowFocus) == cell.setting)
-						Ui.ring(g, cell.x - 3, cell.y + 1, cell.w + 6, ROW_IN - 2, Ui.R_SM, Ui.ACCENT);
+					if (focused) Ui.ring(g, cell.x - 3, cell.y + 1, cell.w + 6, ROW_IN - 2, Ui.R_SM, Ui.ACCENT);
+				} else if (cell.setting instanceof Setting.Action fold) {
+					// A fold: arrow, title, how many options it holds, a rule; the whole line opens and closes it.
+					boolean open = isOpen(fold), over = hot && Ui.inside(mouseX, mouseY, cell.x - 3, cell.y, cell.w + 6, HEAD_H);
+					if (over) Ui.round(g, cell.x - 3, cell.y, cell.w + 6, HEAD_H, Ui.R_SM, Ui.HOVER);
+					boolean sub = fold == foldMore;
+					int tx = cell.x + (sub ? SP_M : 0);
+					caret(g, tx, cell.y + 5, open, over ? Ui.TEXT : Ui.DIM);
+					tx += 9;
+					Ui.text(g, cell.heading, tx, cell.y + 4, sub ? Ui.SOFT : Ui.TEXT, Ui.CAPS);
+					tx += Ui.width(cell.heading, Ui.CAPS) + 6;
+					String n = String.valueOf(cell.count);
+					Ui.text(g, n, tx, cell.y + 4, Ui.DIM, Ui.UI);
+					g.fill(tx + Ui.width(n, Ui.UI) + 6, cell.y + 7, cell.x + cell.w, cell.y + 8, FAINT);
+					if (over) tip = Ui.tr(open ? "section.fold.hide" : "section.fold.show");
+					if (focused) Ui.ring(g, cell.x - 3, cell.y, cell.w + 6, HEAD_H, Ui.R_SM, Ui.ACCENT);
 				} else {
 					Ui.text(g, cell.heading, cell.x, cell.y + 4, Ui.TEXT, Ui.CAPS);
 					g.fill(cell.x + Ui.width(cell.heading, Ui.CAPS) + 6, cell.y + 7, cell.x + cell.w, cell.y + 8, FAINT);
@@ -662,7 +806,7 @@ public class ModsScreen extends Screen {
 			button(g, contentX(), footY(), footW(Ui.tr("reset")), Ui.tr("reset"), mouseX, mouseY, Ui.DARK);
 			if (canEditHud()) {
 				String edit = Ui.tr("card.edit_hud");
-				int ew = footW(edit) + 14, ex = contentX() + footW(Ui.tr("reset")) + 6;
+				int ew = footW(edit) + 14, ex = contentX() + footW(Ui.tr("reset")) + SP_S;
 				Ui.button(g, ex, footY(), ew, BUTTON_H, edit, Ui.I_LAYOUT, Ui.inside(mouseX, mouseY, ex, footY(), ew, BUTTON_H) ? 1f : 0f, Ui.DARK, Ui.CAPS);
 			}
 		}
@@ -984,7 +1128,7 @@ public class ModsScreen extends Screen {
 			// The track, then its value at the shared right edge. The knob runs from 4 inside one end of the track to 4
 			// inside the other (see the click).
 			int sx = cr - sliderW(cell.w) - 30, tw = trackW(cell.w, num);
-			int knob = sx + 4 + (int) ((num.get() - num.min) / (num.max - num.min) * (tw - 8));
+			int knob = knobX(sx, tw, num.fraction());
 			Ui.round(g, sx, y + 9, tw, 3, 1, 0x70000000);
 			Ui.round(g, sx, y + 9, knob - sx, 3, 1, Ui.ACCENT);
 			Ui.round(g, knob - 4, y + 6, 8, 8, 4, Ui.ACCENT);
@@ -999,16 +1143,22 @@ public class ModsScreen extends Screen {
 			Ui.ring(g, sx - 1, y + 4, SWATCH + 2, SWATCH + 2, SWATCH / 2 + 1, 0xC0FFFFFF);
 			field(g, hx, y + 3, HEX_W, color == typing);
 			// Swatch (click: the colour picker), hex and opacity; typing edits the full #AARRGGBB.
-			String shown = color == typing ? "#" + hex + "_"
+			boolean sel = color == typing && selectAll();
+			String shown = color == typing ? "#" + hex + (sel ? "" : "_")
 					: String.format("#%06X %d%%", color.value & 0xFFFFFF, Math.round((color.value >>> 24) / 2.55f));
-			Ui.text(g, Ui.fit(shown, HEX_W - 10, Ui.UI, false), hx + 5, y + 6, Ui.SOFT, Ui.UI);
+			shown = Ui.fit(shown, HEX_W - 10, Ui.UI, false);
+			if (sel) Ui.selection(g, hx + 5, y + 6, Ui.width(shown, Ui.UI));
+			Ui.text(g, shown, hx + 5, y + 6, Ui.SOFT, Ui.UI);
 		} else {
 			int w = cr - controlX;
 			boolean active = setting == listening || setting == typing, over = Ui.inside(mouseX, mouseY, controlX, y + 3, w, BUTTON_H);
 			if (setting instanceof Setting.Text text) {
 				String value = text.value == null ? "" : text.value;
 				field(g, controlX, y + 3, w, active);
-				Ui.text(g, Ui.fit(active ? value + "_" : value, w - 12, Ui.UI, true), controlX + 6, y + 6, Ui.TEXT, Ui.UI);
+				boolean sel = active && selectAll();
+				String shown = Ui.fit(active && !sel ? value + "_" : value, w - 12, Ui.UI, true);
+				if (sel) Ui.selection(g, controlX + 6, y + 6, Ui.width(shown, Ui.UI));
+				Ui.text(g, shown, controlX + 6, y + 6, Ui.TEXT, Ui.UI);
 			} else if (setting instanceof Setting.Choice choice) {
 				// No box: the value between two blue arrows.
 				if (over) Ui.round(g, controlX, y + 3, w, BUTTON_H, 4, Ui.HOVER);
@@ -1127,6 +1277,7 @@ public class ModsScreen extends Screen {
 		if (left && Ui.inside(mx, my, px, py, pw, ph)) Ui.sound("press");
 		// Any click ends key capture and typing; the clicked row may start it again below.
 		listening = null;
+		selOwner = null;
 		if (typing != null) {
 			typing = null;
 			saveChange(selected); // clicking away from a text or colour field keeps what was typed
@@ -1154,7 +1305,7 @@ public class ModsScreen extends Screen {
 			minecraft.setScreen(new OptionsScreen(this, minecraft.options));
 			return true;
 		}
-		int sx = px + PAD;
+		int sx = px + pad;
 		if (!themeView() && left && minecraft.level != null && Ui.inside(mx, my, sx + 4, editY(), SIDE_W - 8, BUTTON_H)) {
 			minecraft.setScreen(new HubScreen());
 			return true;
@@ -1239,7 +1390,7 @@ public class ModsScreen extends Screen {
 				saveChange(mod);
 				Overlay.toast(Ui.trf("toast.reset", modName(mod)), undo);
 			});
-		} else if (left && canEditHud() && Ui.inside(mx, my, contentX() + footW(Ui.tr("reset")) + 6, footY(), footW(Ui.tr("card.edit_hud")) + 14, BUTTON_H)) {
+		} else if (left && canEditHud() && Ui.inside(mx, my, contentX() + footW(Ui.tr("reset")) + SP_S, footY(), footW(Ui.tr("card.edit_hud")) + 14, BUTTON_H)) {
 			editInHud(selected);
 		} else if (left && themeView() && inView(my) && previewAt(mx, my) != null) {
 			Setting.Choice palette = (Setting.Choice) setting("palette");
@@ -1248,6 +1399,15 @@ public class ModsScreen extends Screen {
 		} else if (inView(my)) {
 			for (Cell cell : cells()) {
 				Setting setting = cell.setting;
+				if (cell.heading != null) {
+					if (left && setting instanceof Setting.Action fold && Ui.inside(mx, my, cell.x - 3, cell.y, cell.w + 6, HEAD_H)) {
+						rowMod = selected;
+						rowFocus = rows().indexOf(fold);
+						toggle(fold);
+						return true; // the rows under it moved: the rest of this list is out of date
+					}
+					continue;
+				}
 				if (setting == null || !Ui.inside(mx, my, cell.x, cell.y, cell.w, ROW_IN)) continue;
 				// The keyboard focus follows the mouse, so Enter acts on the row just clicked.
 				rowMod = selected;
@@ -1299,13 +1459,28 @@ public class ModsScreen extends Screen {
 					num.set(num.get() + (mx < cr - sliderW(cell.w) / 2 ? -num.step : num.step));
 					saveChange(selected);
 				} else if (setting instanceof Setting.Num num && mx >= cr - sliderW(cell.w) - 34) {
-					dragging = num;
-					dragW = trackW(cell.w, num) - 8;
-					dragX = cr - sliderW(cell.w) - 30 + 4;
-					slide(mx);
+					// Only the track takes the press (it used to reach over the value label: a click on the number
+					// jumped the slider to its maximum). A press on the knob grabs it where it is, elsewhere on the
+					// track the knob jumps to the mouse; either way the drag follows from there.
+					int tx = cr - sliderW(cell.w) - 30, tw = trackW(cell.w, num), knob = knobX(tx, tw, num.fraction());
+					if (mx <= tx + tw + 4) {
+						dragging = num;
+						dragW = Math.max(1, tw - 8);
+						dragX = tx + 4;
+						if (Math.abs(mx - knob) <= 5) {
+							// Grabbed: the value stays as it is (the drawn knob is rounded to a whole unit; re-reading
+							// the value from the press could move it a step). The drag keeps the offset from the
+							// knob's exact place.
+							dragGrab = SliderMath.grab(mx, dragX, dragW, num.fraction());
+						} else {
+							dragGrab = 0;
+							slide(mx);
+						}
+					}
 				} else if (setting instanceof Setting.Color color && mx >= cr - HEX_W) {
 					typing = color;
 					hex = String.format("%08X", color.value);
+					selOwner = typing; // the box opens full (8 digits): typed digits replace the code
 				} else if (setting instanceof Setting.Color color && mx >= cr - HEX_W - 8 - SWATCH) {
 					minecraft.setScreen(new ColorPickerScreen(this, color, settingLabel(color.name)));
 				} else if (setting instanceof Setting.Action action && mx >= fieldX) {
@@ -1321,7 +1496,7 @@ public class ModsScreen extends Screen {
 	}
 
 	private void slide(double mouseX) {
-		dragging.set(dragging.min + (mouseX - dragX) / dragW * (dragging.max - dragging.min));
+		dragging.setFraction(SliderMath.fraction(mouseX - dragGrab, dragX, dragW));
 	}
 
 	@Override
@@ -1332,9 +1507,11 @@ public class ModsScreen extends Screen {
 			return true;
 		}
 		if (rangeDrag != null) {
-			double v = rangeDrag.min + (event.x() - rangeX) / rangeW * (rangeDrag.max - rangeDrag.min);
-			if (rangeKnob == 0) rangeDrag.set(Math.min(v, rangeDrag.hi), rangeDrag.hi);
-			else rangeDrag.set(rangeDrag.lo, Math.max(v, rangeDrag.lo));
+			double v = rangeDrag.min + SliderMath.fraction(event.x(), rangeX, rangeW) * (rangeDrag.max - rangeDrag.min);
+			// Both knobs on one value: the one that moves is the one on the side dragged to (before, the low knob was
+			// always taken and could never pass the high one, so the pair was stuck).
+			if (rangeDrag.lo == rangeDrag.hi) rangeKnob = v > rangeDrag.hi ? 1 : 0;
+			rangeTo(v);
 			return true;
 		}
 		if (dragging == null) return orderDrag != null;
@@ -1387,6 +1564,12 @@ public class ModsScreen extends Screen {
 	private double rangeX, rangeW;
 	private Setting.Order orderDrag;
 	private int orderFrom;
+
+	/** Moves the knob being dragged (rangeKnob) to v, never past the other one. */
+	private void rangeTo(double v) {
+		if (rangeKnob == 0) rangeDrag.set(Math.min(v, rangeDrag.hi), rangeDrag.hi);
+		else rangeDrag.set(rangeDrag.lo, Math.max(v, rangeDrag.lo));
+	}
 	private final List<int[]> orderRects = new ArrayList<>();
 	private String numText = "";
 
@@ -1397,7 +1580,10 @@ public class ModsScreen extends Screen {
 		if (s instanceof Setting.Num num && num.box) {
 			int w = 52, bx = cr - w;
 			field(g, bx, y + 3, w, num == typing);
-			Ui.text(g, num == typing ? numText + "_" : num.text(), bx + 6, y + 6, Ui.TEXT, Ui.UI);
+			boolean sel = num == typing && selectAll();
+			String shown = num == typing ? numText + (sel ? "" : "_") : num.text();
+			if (sel) Ui.selection(g, bx + 6, y + 6, Ui.width(shown, Ui.UI));
+			Ui.text(g, shown, bx + 6, y + 6, Ui.TEXT, Ui.UI);
 			return bx;
 		}
 		if (s instanceof Setting.Choice c && c.radio) {
@@ -1410,7 +1596,7 @@ public class ModsScreen extends Screen {
 		}
 		if (s instanceof Setting.Range r) {
 			int sw = sliderW(cell.w), sx = cr - sw;
-			int a = sx + 4 + (int) ((r.lo - r.min) / (r.max - r.min) * (sw - 8)), b = sx + 4 + (int) ((r.hi - r.min) / (r.max - r.min) * (sw - 8));
+			int a = knobX(sx, sw, (r.lo - r.min) / (r.max - r.min)), b = knobX(sx, sw, (r.hi - r.min) / (r.max - r.min));
 			Ui.round(g, sx, y + 9, sw, 3, 1, 0x70000000);
 			Ui.round(g, a, y + 9, b - a, 3, 1, Ui.ACCENT);
 			Ui.round(g, a - 4, y + 6, 8, 8, 4, Ui.ACCENT);
@@ -1474,7 +1660,10 @@ public class ModsScreen extends Screen {
 			int bw = 16, tw = fw - bw - 3;
 			field(g, fx, y + 3, tw, f == typing);
 			String v = f.value == null ? "" : f.value;
-			Ui.text(g, Ui.fit(f == typing ? v + "_" : v, tw - 10, Ui.UI, true), fx + 5, y + 6, Ui.TEXT, Ui.UI);
+			boolean sel = f == typing && selectAll();
+			String shown = Ui.fit(f == typing && !sel ? v + "_" : v, tw - 10, Ui.UI, true);
+			if (sel) Ui.selection(g, fx + 5, y + 6, Ui.width(shown, Ui.UI));
+			Ui.text(g, shown, fx + 5, y + 6, Ui.TEXT, Ui.UI);
 			Ui.button(g, cr - bw, y + 3, bw, BUTTON_H, "...", Ui.inside(mouseX, mouseY, cr - bw, y + 3, bw, BUTTON_H), Ui.DARK, Ui.CAPS);
 			return fx;
 		}
@@ -1489,6 +1678,7 @@ public class ModsScreen extends Screen {
 			if (mx < cr - 52) return false;
 			typing = num;
 			numText = num.text();
+			selOwner = typing; // typed digits replace the value shown instead of being added after it
 			return true;
 		}
 		if (s instanceof Setting.Choice c && c.radio) {
@@ -1503,9 +1693,12 @@ public class ModsScreen extends Screen {
 			if (mx < sx - 4) return false;
 			rangeDrag = r;
 			rangeX = sx + 4;
-			rangeW = sw - 8;
-			double v = r.min + (mx - rangeX) / rangeW * (r.max - r.min);
+			rangeW = Math.max(1, sw - 8);
+			double v = r.min + SliderMath.fraction(mx, rangeX, rangeW) * (r.max - r.min);
+			// The nearer knob jumps to the press (it used to wait for the first move); two knobs on one spot are
+			// told apart by the drag's direction (see mouseDragged).
 			rangeKnob = Math.abs(v - r.lo) <= Math.abs(v - r.hi) ? 0 : 1;
+			if (r.lo != r.hi) rangeTo(v);
 			return true;
 		}
 		if (s instanceof Setting.Multi m) {
@@ -1638,16 +1831,50 @@ public class ModsScreen extends Screen {
 			return true;
 		}
 		if (typing != null) {
-			if (key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+			// Ctrl+A selects the whole field (shown highlighted): the next character, Backspace or a paste replaces it,
+			// Ctrl+C / Ctrl+X copy / cut it. Before, Ctrl+A did nothing, so a number or colour box that opens filled
+			// could only be cleared one Backspace at a time.
+			if (event.isSelectAll()) {
+				selOwner = typing;
+			} else if (event.isCopy() || event.isCut()) {
+				minecraft.keyboardHandler.setClipboard(typedText());
+				if (event.isCut() && selectAll()) clearTyped();
+				selOwner = null;
+			} else if (key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
 				typing = null;
+				selOwner = null;
 				saveChange(selected);
-			} else if (key == GLFW.GLFW_KEY_BACKSPACE) {
-				type("", true);
+			} else if (key == GLFW.GLFW_KEY_BACKSPACE || key == GLFW.GLFW_KEY_DELETE) {
+				if (selectAll()) clearTyped();
+				else if (key == GLFW.GLFW_KEY_BACKSPACE) type("", true);
+				selOwner = null;
 			} else if (event.isPaste()) {
-				if (typing instanceof Setting.Color) hex = ""; // a pasted code replaces the old one
+				if (typing instanceof Setting.Color || selectAll()) clearTyped(); // a pasted code replaces the old one
+				selOwner = null;
 				type(minecraft.keyboardHandler.getClipboard(), false);
+			} else if (Ui.horizontal(key) != 0 || key == GLFW.GLFW_KEY_HOME || key == GLFW.GLFW_KEY_END) {
+				selOwner = null; // the caret moves off the selection
 			}
 			return true; // while typing, no key may close the menu
+		}
+		// Ctrl+A in the grid selects the search text; anywhere else it does nothing (it must never reach a binding).
+		if (event.isSelectAll()) {
+			if (selected == null) selOwner = !search.isEmpty() ? SEARCH : null;
+			return true;
+		}
+		if (selected == null && event.isPaste()) {
+			if (selectAll()) search = "";
+			selOwner = null;
+			for (char c : minecraft.keyboardHandler.getClipboard().toCharArray()) if (c >= ' ' && c != 127 && search.length() < 32) search += c;
+			focus = -1;
+			gridScroll = gridGoal = 0;
+			return true;
+		}
+		if (selected == null && selectAll() && (event.isCopy() || event.isCut())) {
+			minecraft.keyboardHandler.setClipboard(search);
+			if (event.isCut()) search = "";
+			selOwner = null;
+			return true;
 		}
 		// Keyboard: Tab / Shift+Tab move between the cards, Enter opens the focused card's options, Shift+Enter turns it on or off.
 		// Space turns the focused card on or off (only while the search is empty: there it types a space).
@@ -1707,8 +1934,9 @@ public class ModsScreen extends Screen {
 			selected = null; // Esc in the options view goes back to the grid first
 			return true;
 		}
-		if (selected == null && key == GLFW.GLFW_KEY_BACKSPACE) {
-			search = dropLast(search);
+		if (selected == null && (key == GLFW.GLFW_KEY_BACKSPACE || key == GLFW.GLFW_KEY_DELETE && selectAll())) {
+			search = selectAll() ? "" : dropLast(search);
+			selOwner = null;
 			focus = -1;
 			return true;
 		}
@@ -1723,8 +1951,12 @@ public class ModsScreen extends Screen {
 
 	/** The options a keyboard can reach, in screen order. */
 	private List<Setting> rows() {
+		return rowsOf(cells());
+	}
+
+	private static List<Setting> rowsOf(List<Cell> cells) {
 		List<Setting> out = new ArrayList<>();
-		for (Cell c : cells()) if (c.setting != null) out.add(c.setting);
+		for (Cell c : cells) if (c.setting != null) out.add(c.setting);
 		return out;
 	}
 
@@ -1745,8 +1977,19 @@ public class ModsScreen extends Screen {
 		int dir = Ui.horizontal(key);
 		boolean use = key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER || key == GLFW.GLFW_KEY_SPACE;
 		if (dir == 0 && !use) return false;
+		if (s instanceof Setting.Action fold && isFold(fold)) {
+			// Enter / Space open or close a fold, Right opens it, Left closes it. Not a change to the mod: no save.
+			if (use || dir > 0 != isOpen(fold)) toggle(fold);
+			return true;
+		}
 		if (s instanceof Setting.Bool b) b.value = dir == 0 ? !b.value : dir > 0;
-		else if (s instanceof Setting.Num n && dir != 0) n.set(n.get() + dir * n.step);
+		// Left / Right one step, with Shift ten (a 0-300 slider took 300 presses).
+		else if (s instanceof Setting.Num n && dir != 0) n.set(n.get() + dir * n.step * (shift ? 10 : 1));
+		// A from-to slider had no keys at all: Left / Right move its upper end, Shift + Left / Right its lower end.
+		else if (s instanceof Setting.Range r && dir != 0) {
+			if (shift) r.set(Math.min(r.lo + dir * r.step, r.hi), r.hi);
+			else r.set(r.lo, Math.max(r.hi + dir * r.step, r.lo));
+		}
 		else if (s instanceof Setting.Choice c) {
 			int at = java.util.Arrays.asList(c.options).indexOf(c.value);
 			c.value = c.options[Math.floorMod(at + (dir == 0 ? 1 : dir), c.options.length)];
@@ -1755,7 +1998,13 @@ public class ModsScreen extends Screen {
 		else if (s instanceof Setting.Color c && use) {
 			typing = c;
 			hex = String.format("%08X", c.value);
-		} else if (s instanceof Setting.Text && use) typing = s;
+			selOwner = typing;
+			swallowSpace = key == GLFW.GLFW_KEY_SPACE; // GLFW sends that Space as a character next: like Enter, it only opens the box
+		} else if (s instanceof Setting.Text && use) {
+			typing = s;
+			selOwner = null;
+			swallowSpace = key == GLFW.GLFW_KEY_SPACE;
+		}
 		else return false;
 		saveChange(selected);
 		return true;
@@ -1769,13 +2018,32 @@ public class ModsScreen extends Screen {
 		}
 		if (!event.isAllowedChatCharacter() || listening != null) return false;
 		if (typing != null) {
+			if (selectAll()) clearTyped(); // typing over a selection replaces it
+			selOwner = null;
 			type(event.codepointAsString(), false);
-		} else if (selected == null && search.length() < 32) {
+		} else if (selected == null && (search.length() < 32 || selectAll())) {
+			if (selectAll()) search = "";
+			selOwner = null;
 			search += event.codepointAsString();
 			focus = -1;
 			gridScroll = gridGoal = 0;
 		}
 		return true;
+	}
+
+	/** The text of the field being typed into, as it would be copied. */
+	private String typedText() {
+		if (typing instanceof Setting.Num) return numText;
+		if (typing instanceof Setting.Color) return "#" + hex;
+		if (typing instanceof Setting.Text text) return text.value == null ? "" : text.value;
+		return "";
+	}
+
+	/** Empties the field being typed into (a selection replaced or deleted). */
+	private void clearTyped() {
+		if (typing instanceof Setting.Num) numText = "";
+		else if (typing instanceof Setting.Color) hex = "";
+		else if (typing instanceof Setting.Text text) text.value = "";
 	}
 
 	private static String dropLast(String s) {

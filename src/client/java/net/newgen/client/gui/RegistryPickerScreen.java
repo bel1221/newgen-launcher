@@ -28,6 +28,7 @@ public class RegistryPickerScreen extends Screen {
 	private final List<String> all = new ArrayList<>();
 	private List<String> shown = new ArrayList<>();
 	private String search = "";
+	private boolean selectAll; // Ctrl+A: the search text is selected; typing, Backspace or a paste replaces it
 	private int px, py, scroll;
 
 	public RegistryPickerScreen(Screen parent, Setting.Pick pick) {
@@ -93,7 +94,8 @@ public class RegistryPickerScreen extends Screen {
 		Ui.round(g, px + PAD, fy, fw, 14, Ui.R_SM, Ui.DARK);
 		Ui.ring(g, px + PAD, fy, fw, 14, Ui.R_SM, 0x80FFFFFF);
 		Ui.glyph(g, Ui.I_SEARCH, px + PAD + 5, fy + 3, 8, Ui.DIM);
-		Ui.text(g, search.isEmpty() ? Ui.tr("search") : search + "_", px + PAD + 17, fy + 3, search.isEmpty() ? Ui.DIM : Ui.TEXT, Ui.UI);
+		if (selectAll && !search.isEmpty()) Ui.selection(g, px + PAD + 17, fy + 3, Ui.width(search, Ui.UI));
+		Ui.text(g, search.isEmpty() ? Ui.tr("search") : selectAll ? search : search + "_", px + PAD + 17, fy + 3, search.isEmpty() ? Ui.DIM : Ui.TEXT, Ui.UI);
 
 		g.enableScissor(px + PAD, top(), px + PW - PAD, bottom());
 		String hover = null;
@@ -149,8 +151,20 @@ public class RegistryPickerScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
+		if (event.isSelectAll()) {
+			selectAll = !search.isEmpty();
+			return true;
+		}
+		if (event.isPaste()) {
+			if (selectAll) search = "";
+			selectAll = false;
+			for (char c : minecraft.keyboardHandler.getClipboard().toCharArray()) if (c >= ' ' && c != 127 && search.length() < 32) search += c;
+			filter();
+			return true;
+		}
 		if (event.key() == GLFW.GLFW_KEY_BACKSPACE && !search.isEmpty()) {
-			search = search.substring(0, search.length() - 1);
+			search = selectAll ? "" : search.substring(0, search.offsetByCodePoints(search.length(), -1));
+			selectAll = false;
 			filter();
 			return true;
 		}
@@ -159,6 +173,8 @@ public class RegistryPickerScreen extends Screen {
 
 	@Override
 	public boolean charTyped(CharacterEvent event) {
+		if (selectAll) search = "";
+		selectAll = false;
 		if (search.length() < 32) {
 			search += event.codepointAsString();
 			filter();

@@ -10,6 +10,8 @@ import org.lwjgl.glfw.GLFW;
 public abstract class Setting {
 	public final String id;
 	public final String name;
+	/** Rarely needed: the menu shows it in the page's folded Advanced section (see Mod.advanced). Not saved. */
+	public boolean advanced;
 
 	protected Setting(String id, String name) {
 		this.id = id;
@@ -41,6 +43,33 @@ public abstract class Setting {
 		fromJson(json);
 	}
 
+	/** Decimal places of a step: 1 -> 0, 0.1 -> 1, 0.05 -> 2, 0.25 -> 2 (at most 6). */
+	static int decimals(double step) {
+		for (int d = 0; d < 6; d++) {
+			double p = Math.pow(10, d);
+			if (Math.abs(step * p - Math.rint(step * p)) < 1e-9) return d;
+		}
+		return 6;
+	}
+
+	/**
+	 * Snaps v to min + k * step, keeps it in [min, max] and rounds away the float noise of the multiplication
+	 * (0.5 + 6 * 0.1 is 1.1000000000000001, which used to be saved and compared as such).
+	 */
+	static double snap(double v, double min, double max, double step, int decimals) {
+		if (Double.isNaN(v)) v = min;
+		if (step > 0) v = min + Math.round((v - min) / step) * step;
+		double p = Math.pow(10, decimals);
+		v = Math.round(v * p) / p;
+		return Math.max(min, Math.min(max, v));
+	}
+
+	/** Locale-free, so a system set to a comma decimal never shows "1,5" next to "1.5". */
+	static String format(double v, double step, int decimals) {
+		if (decimals == 0) return String.valueOf(Math.round(v));
+		return String.format(java.util.Locale.ROOT, "%." + decimals + "f", v);
+	}
+
 	public static class Bool extends Setting {
 		public boolean value;
 
@@ -63,12 +92,15 @@ public abstract class Setting {
 		/** Shown as a box the value is typed into, instead of a slider. */
 		public boolean box;
 		private double value;
+		/** Decimal places of the step (0.05 -> 2): the value is rounded to them and shown with them. */
+		private final int decimals;
 
 		public Num(String id, String name, double value, double min, double max, double step) {
 			super(id, name);
 			this.min = min;
 			this.max = max;
 			this.step = step;
+			this.decimals = decimals(step);
 			set(value);
 		}
 
@@ -78,12 +110,26 @@ public abstract class Setting {
 
 		/** Snaps to the step and keeps the value inside the range. */
 		public void set(double v) {
-			v = min + Math.round((v - min) / step) * step;
-			value = Math.max(min, Math.min(max, v));
+			value = snap(v, min, max, step, decimals);
+		}
+
+		/** Where the value sits in its range, 0..1 (the slider knob). */
+		public double fraction() {
+			return max > min ? (value - min) / (max - min) : 0;
+		}
+
+		/** Sets the value from a place on the slider, 0..1 (clamped). */
+		public void setFraction(double f) {
+			set(min + Math.max(0, Math.min(1, f)) * (max - min));
 		}
 
 		public String text() {
-			return step >= 1 ? String.valueOf((int) value) : String.format("%.1f", value);
+			return text(value);
+		}
+
+		/** A value as the menu shows it: whole numbers for whole steps, else the step's decimal places. */
+		public String text(double v) {
+			return format(v, step, decimals);
 		}
 
 		JsonElement toJson() {
@@ -277,17 +323,13 @@ public abstract class Setting {
 		}
 
 		public void set(double a, double b) {
-			lo = snap(Math.min(a, b));
-			hi = snap(Math.max(a, b));
-		}
-
-		private double snap(double v) {
-			v = min + Math.round((v - min) / step) * step;
-			return Math.max(min, Math.min(max, v));
+			int d = decimals(step);
+			lo = snap(Math.min(a, b), min, max, step, d);
+			hi = snap(Math.max(a, b), min, max, step, d);
 		}
 
 		public String text(double v) {
-			return step >= 1 ? String.valueOf((int) v) : String.format("%.1f", v);
+			return format(v, step, decimals(step));
 		}
 
 		JsonElement toJson() {

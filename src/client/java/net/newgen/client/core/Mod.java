@@ -146,4 +146,10 @@ public class Mod {
 		settings.add(s);
 		return s;
 	}
+
+	/** Marks a rarely used option: the menu puts it in the page's folded Advanced section, e.g. advanced(num(...)). */
+	protected static <T extends Setting> T advanced(T s) {
+		s.advanced = true;
+		return s;
+	}
 }
