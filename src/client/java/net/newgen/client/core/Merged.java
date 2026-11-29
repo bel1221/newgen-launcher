@@ -87,6 +87,11 @@ public final class Merged {
 			ps.addProperty("click_outside", false);
 			ps.addProperty("dim", 75);
 		});
+		// 7. Auto Text Actions -> Auto Text (was Auto Text Hotkey): "Send on join / death". Auto Text Hotkey off
+		// before -> its keys stay quiet ("Send with keys" off).
+		add("auto_text_actions", "auto_text_hotkey", "events", (c, p, cs, ps, cOn, pOn) -> {
+			if (cOn && !pOn) ps.addProperty("hotkeys", false);
+		});
 	}
 
 	/** Moves every merged mod's entry into its parent; true when the file had any. */

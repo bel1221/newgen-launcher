@@ -16,13 +16,11 @@ public final class ControlsMods {
 		SnaplookMod snaplook = new SnaplookMod();
 		ToggleSneakMod toggleSneak = new ToggleSneakMod();
 		AutoTextHotkeyMod hotkeys = new AutoTextHotkeyMod();
-		AutoTextActionsMod actions = new AutoTextActionsMod();
 		net.newgen.client.emotes.EmotesMod emotes = new net.newgen.client.emotes.EmotesMod();
 		Mods.register(CATEGORY, freelook);
 		Mods.register(CATEGORY, snaplook);
 		Mods.register(CATEGORY, toggleSneak);
 		Mods.register(CATEGORY, hotkeys);
-		Mods.register(CATEGORY, actions);
 		Mods.register(CATEGORY, emotes);
 		// Wave 3 utility 1
 		Mods.register(CATEGORY, new HotbarTweaksMod());
@@ -32,7 +30,6 @@ public final class ControlsMods {
 			snaplook.tick(mc);
 			toggleSneak.tick(mc);
 			hotkeys.tick(mc);
-			actions.tick(mc);
 			emotes.tick(mc);
 		});
 	}

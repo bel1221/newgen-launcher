@@ -244,6 +244,50 @@ class MergedTest {
 		assertEquals(20, ((Setting.Num) get(m, "dim")).get(), 1e-9);
 	}
 
+	// ---- 7. Auto Text <- Auto Text Actions ----
+
+	@Test
+	void actionsOnHotkeyOff() {
+		var m = roundTrip("{\"auto_text_hotkey\":{\"enabled\":false,\"settings\":{\"key_1\":72,\"text_1\":\"/spawn\"}},"
+				+ "\"auto_text_actions\":{\"enabled\":true,\"settings\":{\"on_join\":\"hi\",\"on_death\":\"/back\"}}}",
+				net.newgen.client.mods.controls.AutoTextHotkeyMod::new);
+		assertTrue(m.enabled);
+		assertTrue(bool(m, "events"));
+		assertFalse(bool(m, "hotkeys"), "the keys stay quiet as before");
+		assertEquals("hi", ((Setting.Text) get(m, "on_join")).value);
+		assertEquals("/back", ((Setting.Text) get(m, "on_death")).value);
+		assertEquals("/spawn", ((Setting.Text) get(m, "text_1")).value);
+	}
+
+	@Test
+	void hotkeyOnActionsOff() {
+		var m = roundTrip("{\"auto_text_hotkey\":{\"enabled\":true,\"settings\":{\"text_1\":\"/spawn\"}},"
+				+ "\"auto_text_actions\":{\"enabled\":false,\"settings\":{\"on_join\":\"hi\"}}}",
+				net.newgen.client.mods.controls.AutoTextHotkeyMod::new);
+		assertTrue(m.enabled);
+		assertTrue(bool(m, "hotkeys"));
+		assertFalse(bool(m, "events"));
+		assertEquals("hi", ((Setting.Text) get(m, "on_join")).value);
+	}
+
+	@Test
+	void hotkeyAndActionsBothOn() {
+		var m = roundTrip("{\"auto_text_hotkey\":{\"enabled\":true},\"auto_text_actions\":{\"enabled\":true}}",
+				net.newgen.client.mods.controls.AutoTextHotkeyMod::new);
+		assertTrue(m.enabled);
+		assertTrue(bool(m, "hotkeys"));
+		assertTrue(bool(m, "events"));
+	}
+
+	@Test
+	void hotkeyAndActionsBothOff() {
+		var m = roundTrip("{\"auto_text_hotkey\":{\"enabled\":false},\"auto_text_actions\":{\"enabled\":false}}",
+				net.newgen.client.mods.controls.AutoTextHotkeyMod::new);
+		assertFalse(m.enabled);
+		assertTrue(bool(m, "hotkeys"), "turning Auto Text on later sends with keys as before");
+		assertFalse(bool(m, "events"));
+	}
+
 	// ---- the menu state ----
 
 	@Test
