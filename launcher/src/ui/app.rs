@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use freya::animation::{AnimNum, Function, OnChange, OnCreation, use_animation_transition, use_animation_with_dependencies};
 use freya::prelude::*;
-use skia_safe::{FilterMode, Image, MipmapMode, Paint, Rect as SkRect, SamplingOptions};
+use skia_safe::{CubicResampler, FilterMode, Image, MipmapMode, Paint, Rect as SkRect, SamplingOptions};
 use tokio::sync::mpsc::UnboundedReceiver;
 
 use super::assets::Assets;
@@ -575,13 +575,23 @@ pub(super) fn draw_cover(canvas: &skia_safe::Canvas, image: &Image, w: f32, h: f
     let (dw, dh) = (iw * scale, ih * scale);
     let mut paint = Paint::default();
     paint.set_alpha_f(alpha);
+    // The canvas already carries the window scale (high DPI, fullscreen zoom) and any layer
+    // zoom (the 1.05 → 1 intro): what counts is the image's size on screen.
+    let device = canvas.local_to_device_as_3x3();
+    let on_screen = scale * device.scale_x().abs().max(device.skew_y().abs());
     canvas.draw_image_rect_with_sampling_options(
         image,
         None,
         SkRect::from_xywh((w - dw) / 2., (h - dh) / 2., dw, dh),
-        SamplingOptions::new(FilterMode::Linear, MipmapMode::None),
+        cover_sampling(on_screen),
         &paint,
     );
+}
+
+/// Enlarged (the 720p clips on any window above 1280×720 px): Catmull-Rom, which keeps edges
+/// where bilinear smears them and is exact at 1:1. Shrunk (news cards): bilinear as before.
+pub(crate) fn cover_sampling(on_screen: f32) -> SamplingOptions {
+    if on_screen > 1.001 { SamplingOptions::from(CubicResampler::catmull_rom()) } else { SamplingOptions::new(FilterMode::Linear, MipmapMode::None) }
 }
 
 // Copied from OneLauncher `layout/app_shell.rs` (GPL-3.0-only)
@@ -876,6 +886,46 @@ impl Component for NavIcon {
 #[cfg(test)]
 mod tests {
     use super::{LOG_COLS, log_rows};
+
+    #[test]
+    fn enlarged_backgrounds_use_cubic_sampling() {
+        assert!(super::cover_sampling(1.5).use_cubic);
+        assert!(!super::cover_sampling(1.).use_cubic);
+        assert!(!super::cover_sampling(0.4).use_cubic);
+    }
+
+    /// Cost of drawing a 720p frame cover-fit, bilinear vs Catmull-Rom, on Skia's CPU raster
+    /// backend (the window draws on GL, where the GPU does the sampling: this is the worst case).
+    /// `cargo test --release -- --ignored --nocapture cover_draw_cost`
+    #[test]
+    #[ignore = "timing"]
+    fn cover_draw_cost() {
+        use skia_safe::{AlphaType, ColorType, Data, ImageInfo, images, surfaces};
+        let (iw, ih) = (1280, 720);
+        let pixels: Vec<u8> = (0..iw * ih * 4).map(|i| (i * 7 % 251) as u8).collect();
+        let info = ImageInfo::new((iw as i32, ih as i32), ColorType::RGBA8888, AlphaType::Opaque, None);
+        let image = images::raster_from_data(&info, Data::new_copy(&pixels), iw * 4).unwrap();
+        for (w, h) in [(1920, 1080), (2560, 1440), (3840, 2160)] {
+            let mut surface = surfaces::raster_n32_premul((w, h)).unwrap();
+            let mut time = |sampling: super::SamplingOptions| {
+                let n = 20;
+                let t = std::time::Instant::now();
+                for _ in 0..n {
+                    surface.canvas().draw_image_rect_with_sampling_options(
+                        &image,
+                        None,
+                        super::SkRect::from_wh(w as f32, h as f32),
+                        sampling,
+                        &super::Paint::default(),
+                    );
+                }
+                t.elapsed() / n
+            };
+            let linear = time(super::cover_sampling(1.));
+            let cubic = time(super::cover_sampling(2.));
+            println!("{w}x{h}: bilinear {linear:?}, catmull-rom {cubic:?} per frame (CPU raster)");
+        }
+    }
 
     #[test]
     fn fullscreen_zoom_fits_the_monitor() {
