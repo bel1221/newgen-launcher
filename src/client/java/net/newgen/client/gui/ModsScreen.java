@@ -74,6 +74,8 @@ public class ModsScreen extends Screen {
 	private Mod rowMod;               // the mod rowFocus belongs to
 	private Setting.Num dragging;     // slider being dragged, if any
 	private int dragX, dragW;         // where that slider is
+	private double dragGrab;          // how far from the knob's centre it was grabbed (0 = the knob jumped to the mouse)
+	private boolean selectAll;        // Ctrl+A: the whole text of the field being typed into (or the search) is selected
 	private Setting.Key listening;    // key setting waiting for a key press, if any
 	private Setting typing;           // text or colour setting being typed into, if any
 	private String hex = "";          // the hex digits typed so far, while typing is a colour
@@ -338,12 +340,13 @@ public class ModsScreen extends Screen {
 
 	/** The slider's track: its control width less room for the value (as wide as the longest value it can show). */
 	private static int trackW(int w, Setting.Num num) {
-		int vw = Math.max(Ui.width(numText(num, num.min), Ui.CAPS), Ui.width(numText(num, num.max), Ui.CAPS));
+		int vw = Math.max(Ui.width(num.text(num.min), Ui.CAPS), Ui.width(num.text(num.max), Ui.CAPS));
 		return Math.max(16, sliderW(w) + 30 - vw - 6);
 	}
 
-	private static String numText(Setting.Num num, double v) {
-		return num.step >= 1 ? String.valueOf((int) v) : String.format("%.1f", v);
+	/** Where a slider's knob centre is: from 4 inside one end of its track to 4 inside the other. */
+	private static int knobX(int trackX, int trackW, double fraction) {
+		return trackX + 4 + (int) Math.round(fraction * (trackW - 8));
 	}
 
 	private static int sliderW(int w) {
@@ -575,7 +578,11 @@ public class ModsScreen extends Screen {
 				field(g, fx, barY(), fw, !search.isEmpty());
 				Ui.glyph(g, Ui.I_SEARCH, fx + 5, barY() + 3, 8, Ui.DIM);
 				if (search.isEmpty()) Ui.text(g, Ui.fit(Ui.tr("search.all"), fw - 24, Ui.UI, false), fx + 17, barY() + 3, Ui.DIM, Ui.UI);
-				else Ui.text(g, Ui.fit(search + "_", fw - 24, Ui.UI, true), fx + 17, barY() + 3, Ui.TEXT, Ui.UI);
+				else {
+					String shown = Ui.fit(selectAll && typing == null ? search : search + "_", fw - 24, Ui.UI, true);
+					if (selectAll && typing == null) Ui.selection(g, fx + 17, barY() + 3, Ui.width(shown, Ui.UI));
+					Ui.text(g, shown, fx + 17, barY() + 3, Ui.TEXT, Ui.UI);
+				}
 			}
 
 			List<Mod> list = shown();
@@ -984,7 +991,7 @@ public class ModsScreen extends Screen {
 			// The track, then its value at the shared right edge. The knob runs from 4 inside one end of the track to 4
 			// inside the other (see the click).
 			int sx = cr - sliderW(cell.w) - 30, tw = trackW(cell.w, num);
-			int knob = sx + 4 + (int) ((num.get() - num.min) / (num.max - num.min) * (tw - 8));
+			int knob = knobX(sx, tw, num.fraction());
 			Ui.round(g, sx, y + 9, tw, 3, 1, 0x70000000);
 			Ui.round(g, sx, y + 9, knob - sx, 3, 1, Ui.ACCENT);
 			Ui.round(g, knob - 4, y + 6, 8, 8, 4, Ui.ACCENT);
@@ -999,16 +1006,22 @@ public class ModsScreen extends Screen {
 			Ui.ring(g, sx - 1, y + 4, SWATCH + 2, SWATCH + 2, SWATCH / 2 + 1, 0xC0FFFFFF);
 			field(g, hx, y + 3, HEX_W, color == typing);
 			// Swatch (click: the colour picker), hex and opacity; typing edits the full #AARRGGBB.
-			String shown = color == typing ? "#" + hex + "_"
+			boolean sel = color == typing && selectAll;
+			String shown = color == typing ? "#" + hex + (sel ? "" : "_")
 					: String.format("#%06X %d%%", color.value & 0xFFFFFF, Math.round((color.value >>> 24) / 2.55f));
-			Ui.text(g, Ui.fit(shown, HEX_W - 10, Ui.UI, false), hx + 5, y + 6, Ui.SOFT, Ui.UI);
+			shown = Ui.fit(shown, HEX_W - 10, Ui.UI, false);
+			if (sel) Ui.selection(g, hx + 5, y + 6, Ui.width(shown, Ui.UI));
+			Ui.text(g, shown, hx + 5, y + 6, Ui.SOFT, Ui.UI);
 		} else {
 			int w = cr - controlX;
 			boolean active = setting == listening || setting == typing, over = Ui.inside(mouseX, mouseY, controlX, y + 3, w, BUTTON_H);
 			if (setting instanceof Setting.Text text) {
 				String value = text.value == null ? "" : text.value;
 				field(g, controlX, y + 3, w, active);
-				Ui.text(g, Ui.fit(active ? value + "_" : value, w - 12, Ui.UI, true), controlX + 6, y + 6, Ui.TEXT, Ui.UI);
+				boolean sel = active && selectAll;
+				String shown = Ui.fit(active && !sel ? value + "_" : value, w - 12, Ui.UI, true);
+				if (sel) Ui.selection(g, controlX + 6, y + 6, Ui.width(shown, Ui.UI));
+				Ui.text(g, shown, controlX + 6, y + 6, Ui.TEXT, Ui.UI);
 			} else if (setting instanceof Setting.Choice choice) {
 				// No box: the value between two blue arrows.
 				if (over) Ui.round(g, controlX, y + 3, w, BUTTON_H, 4, Ui.HOVER);
@@ -1127,6 +1140,7 @@ public class ModsScreen extends Screen {
 		if (left && Ui.inside(mx, my, px, py, pw, ph)) Ui.sound("press");
 		// Any click ends key capture and typing; the clicked row may start it again below.
 		listening = null;
+		selectAll = false;
 		if (typing != null) {
 			typing = null;
 			saveChange(selected); // clicking away from a text or colour field keeps what was typed
@@ -1299,13 +1313,21 @@ public class ModsScreen extends Screen {
 					num.set(num.get() + (mx < cr - sliderW(cell.w) / 2 ? -num.step : num.step));
 					saveChange(selected);
 				} else if (setting instanceof Setting.Num num && mx >= cr - sliderW(cell.w) - 34) {
-					dragging = num;
-					dragW = trackW(cell.w, num) - 8;
-					dragX = cr - sliderW(cell.w) - 30 + 4;
-					slide(mx);
+					// Only the track takes the press (it used to reach over the value label: a click on the number
+					// jumped the slider to its maximum). A press on the knob grabs it where it is, elsewhere on the
+					// track the knob jumps to the mouse; either way the drag follows from there.
+					int tx = cr - sliderW(cell.w) - 30, tw = trackW(cell.w, num), knob = knobX(tx, tw, num.fraction());
+					if (mx <= tx + tw + 4) {
+						dragging = num;
+						dragW = Math.max(1, tw - 8);
+						dragX = tx + 4;
+						dragGrab = Math.abs(mx - knob) <= 5 ? mx - knob : 0;
+						slide(mx);
+					}
 				} else if (setting instanceof Setting.Color color && mx >= cr - HEX_W) {
 					typing = color;
 					hex = String.format("%08X", color.value);
+					selectAll = true; // the box opens full (8 digits): typed digits replace the code
 				} else if (setting instanceof Setting.Color color && mx >= cr - HEX_W - 8 - SWATCH) {
 					minecraft.setScreen(new ColorPickerScreen(this, color, settingLabel(color.name)));
 				} else if (setting instanceof Setting.Action action && mx >= fieldX) {
@@ -1321,7 +1343,12 @@ public class ModsScreen extends Screen {
 	}
 
 	private void slide(double mouseX) {
-		dragging.set(dragging.min + (mouseX - dragX) / dragW * (dragging.max - dragging.min));
+		dragging.setFraction(sliderFraction(mouseX - dragGrab, dragX, dragW));
+	}
+
+	/** The place on a track (0..1) of a mouse x, for a track whose knob runs from x0 over w units. */
+	static double sliderFraction(double mouseX, double x0, double w) {
+		return w <= 0 ? 0 : Math.max(0, Math.min(1, (mouseX - x0) / w));
 	}
 
 	@Override
@@ -1332,9 +1359,11 @@ public class ModsScreen extends Screen {
 			return true;
 		}
 		if (rangeDrag != null) {
-			double v = rangeDrag.min + (event.x() - rangeX) / rangeW * (rangeDrag.max - rangeDrag.min);
-			if (rangeKnob == 0) rangeDrag.set(Math.min(v, rangeDrag.hi), rangeDrag.hi);
-			else rangeDrag.set(rangeDrag.lo, Math.max(v, rangeDrag.lo));
+			double v = rangeDrag.min + sliderFraction(event.x(), rangeX, rangeW) * (rangeDrag.max - rangeDrag.min);
+			// Both knobs on one value: the one that moves is the one on the side dragged to (before, the low knob was
+			// always taken and could never pass the high one, so the pair was stuck).
+			if (rangeDrag.lo == rangeDrag.hi) rangeKnob = v > rangeDrag.hi ? 1 : 0;
+			rangeTo(v);
 			return true;
 		}
 		if (dragging == null) return orderDrag != null;
@@ -1387,6 +1416,12 @@ public class ModsScreen extends Screen {
 	private double rangeX, rangeW;
 	private Setting.Order orderDrag;
 	private int orderFrom;
+
+	/** Moves the knob being dragged (rangeKnob) to v, never past the other one. */
+	private void rangeTo(double v) {
+		if (rangeKnob == 0) rangeDrag.set(Math.min(v, rangeDrag.hi), rangeDrag.hi);
+		else rangeDrag.set(rangeDrag.lo, Math.max(v, rangeDrag.lo));
+	}
 	private final List<int[]> orderRects = new ArrayList<>();
 	private String numText = "";
 
@@ -1397,7 +1432,10 @@ public class ModsScreen extends Screen {
 		if (s instanceof Setting.Num num && num.box) {
 			int w = 52, bx = cr - w;
 			field(g, bx, y + 3, w, num == typing);
-			Ui.text(g, num == typing ? numText + "_" : num.text(), bx + 6, y + 6, Ui.TEXT, Ui.UI);
+			boolean sel = num == typing && selectAll;
+			String shown = num == typing ? numText + (sel ? "" : "_") : num.text();
+			if (sel) Ui.selection(g, bx + 6, y + 6, Ui.width(shown, Ui.UI));
+			Ui.text(g, shown, bx + 6, y + 6, Ui.TEXT, Ui.UI);
 			return bx;
 		}
 		if (s instanceof Setting.Choice c && c.radio) {
@@ -1410,7 +1448,7 @@ public class ModsScreen extends Screen {
 		}
 		if (s instanceof Setting.Range r) {
 			int sw = sliderW(cell.w), sx = cr - sw;
-			int a = sx + 4 + (int) ((r.lo - r.min) / (r.max - r.min) * (sw - 8)), b = sx + 4 + (int) ((r.hi - r.min) / (r.max - r.min) * (sw - 8));
+			int a = knobX(sx, sw, (r.lo - r.min) / (r.max - r.min)), b = knobX(sx, sw, (r.hi - r.min) / (r.max - r.min));
 			Ui.round(g, sx, y + 9, sw, 3, 1, 0x70000000);
 			Ui.round(g, a, y + 9, b - a, 3, 1, Ui.ACCENT);
 			Ui.round(g, a - 4, y + 6, 8, 8, 4, Ui.ACCENT);
@@ -1474,7 +1512,10 @@ public class ModsScreen extends Screen {
 			int bw = 16, tw = fw - bw - 3;
 			field(g, fx, y + 3, tw, f == typing);
 			String v = f.value == null ? "" : f.value;
-			Ui.text(g, Ui.fit(f == typing ? v + "_" : v, tw - 10, Ui.UI, true), fx + 5, y + 6, Ui.TEXT, Ui.UI);
+			boolean sel = f == typing && selectAll;
+			String shown = Ui.fit(f == typing && !sel ? v + "_" : v, tw - 10, Ui.UI, true);
+			if (sel) Ui.selection(g, fx + 5, y + 6, Ui.width(shown, Ui.UI));
+			Ui.text(g, shown, fx + 5, y + 6, Ui.TEXT, Ui.UI);
 			Ui.button(g, cr - bw, y + 3, bw, BUTTON_H, "...", Ui.inside(mouseX, mouseY, cr - bw, y + 3, bw, BUTTON_H), Ui.DARK, Ui.CAPS);
 			return fx;
 		}
@@ -1489,6 +1530,7 @@ public class ModsScreen extends Screen {
 			if (mx < cr - 52) return false;
 			typing = num;
 			numText = num.text();
+			selectAll = true; // typed digits replace the value shown instead of being added after it
 			return true;
 		}
 		if (s instanceof Setting.Choice c && c.radio) {
@@ -1503,9 +1545,12 @@ public class ModsScreen extends Screen {
 			if (mx < sx - 4) return false;
 			rangeDrag = r;
 			rangeX = sx + 4;
-			rangeW = sw - 8;
-			double v = r.min + (mx - rangeX) / rangeW * (r.max - r.min);
+			rangeW = Math.max(1, sw - 8);
+			double v = r.min + sliderFraction(mx, rangeX, rangeW) * (r.max - r.min);
+			// The nearer knob jumps to the press (it used to wait for the first move); two knobs on one spot are
+			// told apart by the drag's direction (see mouseDragged).
 			rangeKnob = Math.abs(v - r.lo) <= Math.abs(v - r.hi) ? 0 : 1;
+			if (r.lo != r.hi) rangeTo(v);
 			return true;
 		}
 		if (s instanceof Setting.Multi m) {
@@ -1638,16 +1683,50 @@ public class ModsScreen extends Screen {
 			return true;
 		}
 		if (typing != null) {
-			if (key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+			// Ctrl+A selects the whole field (shown highlighted): the next character, Backspace or a paste replaces it,
+			// Ctrl+C / Ctrl+X copy / cut it. Before, Ctrl+A did nothing, so a number or colour box that opens filled
+			// could only be cleared one Backspace at a time.
+			if (event.isSelectAll()) {
+				selectAll = true;
+			} else if (event.isCopy() || event.isCut()) {
+				minecraft.keyboardHandler.setClipboard(typedText());
+				if (event.isCut() && selectAll) clearTyped();
+				selectAll = false;
+			} else if (key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
 				typing = null;
+				selectAll = false;
 				saveChange(selected);
-			} else if (key == GLFW.GLFW_KEY_BACKSPACE) {
-				type("", true);
+			} else if (key == GLFW.GLFW_KEY_BACKSPACE || key == GLFW.GLFW_KEY_DELETE) {
+				if (selectAll) clearTyped();
+				else if (key == GLFW.GLFW_KEY_BACKSPACE) type("", true);
+				selectAll = false;
 			} else if (event.isPaste()) {
-				if (typing instanceof Setting.Color) hex = ""; // a pasted code replaces the old one
+				if (typing instanceof Setting.Color || selectAll) clearTyped(); // a pasted code replaces the old one
+				selectAll = false;
 				type(minecraft.keyboardHandler.getClipboard(), false);
+			} else if (Ui.horizontal(key) != 0 || key == GLFW.GLFW_KEY_HOME || key == GLFW.GLFW_KEY_END) {
+				selectAll = false; // the caret moves off the selection
 			}
 			return true; // while typing, no key may close the menu
+		}
+		// Ctrl+A in the grid selects the search text; anywhere else it does nothing (it must never reach a binding).
+		if (event.isSelectAll()) {
+			if (selected == null) selectAll = !search.isEmpty();
+			return true;
+		}
+		if (selected == null && event.isPaste()) {
+			if (selectAll) search = "";
+			selectAll = false;
+			for (char c : minecraft.keyboardHandler.getClipboard().toCharArray()) if (c >= ' ' && c != 127 && search.length() < 32) search += c;
+			focus = -1;
+			gridScroll = gridGoal = 0;
+			return true;
+		}
+		if (selected == null && selectAll && (event.isCopy() || event.isCut())) {
+			minecraft.keyboardHandler.setClipboard(search);
+			if (event.isCut()) search = "";
+			selectAll = false;
+			return true;
 		}
 		// Keyboard: Tab / Shift+Tab move between the cards, Enter opens the focused card's options, Shift+Enter turns it on or off.
 		// Space turns the focused card on or off (only while the search is empty: there it types a space).
@@ -1707,8 +1786,9 @@ public class ModsScreen extends Screen {
 			selected = null; // Esc in the options view goes back to the grid first
 			return true;
 		}
-		if (selected == null && key == GLFW.GLFW_KEY_BACKSPACE) {
-			search = dropLast(search);
+		if (selected == null && (key == GLFW.GLFW_KEY_BACKSPACE || key == GLFW.GLFW_KEY_DELETE && selectAll)) {
+			search = selectAll ? "" : dropLast(search);
+			selectAll = false;
 			focus = -1;
 			return true;
 		}
@@ -1746,7 +1826,13 @@ public class ModsScreen extends Screen {
 		boolean use = key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER || key == GLFW.GLFW_KEY_SPACE;
 		if (dir == 0 && !use) return false;
 		if (s instanceof Setting.Bool b) b.value = dir == 0 ? !b.value : dir > 0;
-		else if (s instanceof Setting.Num n && dir != 0) n.set(n.get() + dir * n.step);
+		// Left / Right one step, with Shift ten (a 0-300 slider took 300 presses).
+		else if (s instanceof Setting.Num n && dir != 0) n.set(n.get() + dir * n.step * (shift ? 10 : 1));
+		// A from-to slider had no keys at all: Left / Right move its upper end, Shift + Left / Right its lower end.
+		else if (s instanceof Setting.Range r && dir != 0) {
+			if (shift) r.set(Math.min(r.lo + dir * r.step, r.hi), r.hi);
+			else r.set(r.lo, Math.max(r.hi + dir * r.step, r.lo));
+		}
 		else if (s instanceof Setting.Choice c) {
 			int at = java.util.Arrays.asList(c.options).indexOf(c.value);
 			c.value = c.options[Math.floorMod(at + (dir == 0 ? 1 : dir), c.options.length)];
@@ -1755,6 +1841,7 @@ public class ModsScreen extends Screen {
 		else if (s instanceof Setting.Color c && use) {
 			typing = c;
 			hex = String.format("%08X", c.value);
+			selectAll = true;
 		} else if (s instanceof Setting.Text && use) typing = s;
 		else return false;
 		saveChange(selected);
@@ -1769,13 +1856,32 @@ public class ModsScreen extends Screen {
 		}
 		if (!event.isAllowedChatCharacter() || listening != null) return false;
 		if (typing != null) {
+			if (selectAll) clearTyped(); // typing over a selection replaces it
+			selectAll = false;
 			type(event.codepointAsString(), false);
-		} else if (selected == null && search.length() < 32) {
+		} else if (selected == null && (search.length() < 32 || selectAll)) {
+			if (selectAll) search = "";
+			selectAll = false;
 			search += event.codepointAsString();
 			focus = -1;
 			gridScroll = gridGoal = 0;
 		}
 		return true;
+	}
+
+	/** The text of the field being typed into, as it would be copied. */
+	private String typedText() {
+		if (typing instanceof Setting.Num) return numText;
+		if (typing instanceof Setting.Color) return "#" + hex;
+		if (typing instanceof Setting.Text text) return text.value == null ? "" : text.value;
+		return "";
+	}
+
+	/** Empties the field being typed into (a selection replaced or deleted). */
+	private void clearTyped() {
+		if (typing instanceof Setting.Num) numText = "";
+		else if (typing instanceof Setting.Color) hex = "";
+		else if (typing instanceof Setting.Text text) text.value = "";
 	}
 
 	private static String dropLast(String s) {

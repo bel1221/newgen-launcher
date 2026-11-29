@@ -47,6 +47,7 @@ public class KeybindsScreen extends Screen {
 	private final List<Bind> binds = new ArrayList<>();
 	private int px, py, pw, ph, scroll, goal, content;
 	private String search = "";
+	private boolean selectAll; // Ctrl+A: the search text is selected; typing, Backspace or a paste replaces it
 	private boolean clashesOnly;
 	private Bind listening;
 	private String tip;
@@ -236,8 +237,9 @@ public class KeybindsScreen extends Screen {
 		Ui.round(g, sx, headY(), sw, BUTTON_H, Ui.R_SM, Ui.DARK);
 		Ui.ring(g, sx, headY(), sw, BUTTON_H, Ui.R_SM, search.isEmpty() ? Ui.LINE : 0x80FFFFFF);
 		Ui.glyph(g, Ui.I_SEARCH, sx + 5, headY() + 3, 8, Ui.DIM);
-		Ui.text(g, Ui.fit(search.isEmpty() ? Ui.tr("keys.search") : search + "_", sw - 24, Ui.UI, !search.isEmpty()), sx + 17, headY() + 3,
-				search.isEmpty() ? Ui.DIM : Ui.TEXT, Ui.UI);
+		String shown = Ui.fit(search.isEmpty() ? Ui.tr("keys.search") : selectAll ? search : search + "_", sw - 24, Ui.UI, !search.isEmpty());
+		if (selectAll && !search.isEmpty()) Ui.selection(g, sx + 17, headY() + 3, Ui.width(shown, Ui.UI));
+		Ui.text(g, shown, sx + 17, headY() + 3, search.isEmpty() ? Ui.DIM : Ui.TEXT, Ui.UI);
 		Ui.button(g, right() - BUTTON_H, headY(), BUTTON_H, BUTTON_H, "", Ui.I_CLOSE,
 				Ui.inside(mouseX, mouseY, right() - BUTTON_H, headY(), BUTTON_H, BUTTON_H) ? 1f : 0f, Ui.DARK, Ui.CAPS);
 
@@ -394,8 +396,21 @@ public class KeybindsScreen extends Screen {
 			Overlay.undoLatest();
 			return true;
 		}
+		if (event.isSelectAll()) {
+			selectAll = !search.isEmpty();
+			return true;
+		}
+		if (event.isPaste()) {
+			if (selectAll) search = "";
+			selectAll = false;
+			for (char c : minecraft.keyboardHandler.getClipboard().toCharArray()) if (c >= ' ' && c != 127 && search.length() < 32) search += c;
+			goal = 0;
+			return true;
+		}
 		if (key == GLFW.GLFW_KEY_BACKSPACE) {
-			if (!search.isEmpty()) search = search.substring(0, search.offsetByCodePoints(search.length(), -1));
+			if (selectAll) search = "";
+			else if (!search.isEmpty()) search = search.substring(0, search.offsetByCodePoints(search.length(), -1));
+			selectAll = false;
 			goal = 0;
 			return true;
 		}
@@ -409,6 +424,8 @@ public class KeybindsScreen extends Screen {
 	@Override
 	public boolean charTyped(CharacterEvent event) {
 		if (listening != null || !event.isAllowedChatCharacter()) return false;
+		if (selectAll) search = "";
+		selectAll = false;
 		if (search.length() < 32) search += event.codepointAsString();
 		goal = 0;
 		return true;
