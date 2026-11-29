@@ -9,6 +9,7 @@ mod i18n;
 mod whats_new;
 mod mods;
 mod paths;
+mod presets;
 mod settings;
 mod status;
 mod sync;

@@ -272,6 +272,8 @@ pub async fn launch(config: &Config, session: &Session, join_token: Option<Strin
     if let Err(err) = ensure_game_language(&root.join("options.txt"), game_lang) {
         tracing::warn!("could not set the game language: {err}");
     }
+    // OneConfig / Polydium / Mod Menu first-run settings (settings files only, see presets.rs)
+    crate::presets::apply(&root);
     let reports_before = crash_reports(&root);
     let mc_version = config.minecraft_version.clone();
 
