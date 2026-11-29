@@ -311,7 +311,7 @@
 	"newgen_client.mod.scoreboard.name": "Bảng điểm",
 	"newgen_client.mod.scoreboard.description": "Ẩn, đổi cỡ hoặc di chuyển bảng điểm bên cạnh",
 	"newgen_client.mod.screenshot.name": "Chụp màn hình",
-	"newgen_client.mod.screenshot.description": "Nút mở thư mục / sao chép đường dẫn sau khi chụp màn hình",
+	"newgen_client.mod.screenshot.description": "Nút mở thư mục / sao chép ảnh / sao chép đường dẫn sau khi chụp màn hình",
 	"newgen_client.mod.scrollable_tooltips.name": "Cuộn chú thích",
 	"newgen_client.mod.scrollable_tooltips.description": "Cuộn chú thích vật phẩm bằng con lăn chuột",
 	"newgen_client.mod.server_address.name": "Địa chỉ server",
@@ -1116,7 +1116,7 @@
 	"newgen_client.screenshot_manager.title": "Ảnh chụp màn hình",
 	"newgen_client.screenshot_manager.folder": "Mở thư mục",
 	"newgen_client.screenshot_manager.delete": "Xóa",
-	"newgen_client.screenshot_manager.copy": "Chép đường dẫn",
+	"newgen_client.screenshot_manager.copy": "Chép ảnh",
 	"newgen_client.screenshot_manager.favourite": "Yêu thích",
 	"newgen_client.screenshot_manager.unfavourite": "Bỏ yêu thích",
 	"newgen_client.screenshot_manager.all": "Đang hiện: tất cả",
@@ -1252,5 +1252,13 @@
 	"newgen_client.hud.view_angles.pitch": "Hướng dọc: %s",
 	"newgen_client.hud.horse_stats.health": "Máu: %s",
 	"newgen_client.hud.height_limit.text": "Giới hạn độ cao: %s",
-	"newgen_client.hud.memory.prefix": "Bộ nhớ:"
+	"newgen_client.hud.memory.prefix": "Bộ nhớ:",
+	"newgen_client.screenshot.copy_image": "[Sao chép ảnh]",
+	"newgen_client.screenshot.copy_image.hint": "Sao chép chính hình ảnh, dán được ngay",
+	"newgen_client.screenshot.copying": "Đang sao chép ảnh...",
+	"newgen_client.screenshot.copied_image": "Đã sao chép ảnh chụp màn hình",
+	"newgen_client.screenshot.copied_path_instead": "Không sao chép được ảnh, đã sao chép đường dẫn tệp thay thế",
+	"newgen_client.screenshot_manager.copy.hint": "Sao chép hình ảnh. Shift + nhấp: chép đường dẫn tệp",
+	"newgen_client.chat.shot.saved_image": "Đã lưu ảnh chat: %s (đã sao chép ảnh)",
+	"newgen_client.setting.copy_image_automatically": "Tự sao chép ảnh"
 }

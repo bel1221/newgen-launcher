@@ -9,6 +9,7 @@
 		"ItemStackMixin",
 		"ScreenBackgroundMixin",
 		"ScreenshotMixin",
+		"ScreenClickMixin",
 		"StringDecomposerMixin",
 		"AbstractContainerScreenMixin",
 		"ContainerDimMixin",

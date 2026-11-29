@@ -16,7 +16,7 @@ import net.minecraft.network.chat.Component;
 /**
  * Chat screenshot: Ctrl + right-click a message to mark it; Ctrl + right-click it again for an image of that message,
  * or another one for the range between them (the part of it on screen). The image is the chat as drawn, cut out of a
- * screenshot, saved to screenshots/ as PNG; its path goes to the clipboard (the game's clipboard holds text only).
+ * screenshot, saved to screenshots/ as PNG; the picture goes to the clipboard (ImageClipboard; its path where that is not possible).
  * No AWT is used: the runtime the game ships with may not have it.
  */
 public final class ChatScreenshot {
@@ -54,10 +54,11 @@ public final class ChatScreenshot {
 					file.getParentFile().mkdirs();
 					out.writeToFile(file);
 				}
-				mc.execute(() -> {
-					mc.keyboardHandler.setClipboard(file.getAbsolutePath());
-					mc.gui.setOverlayMessage(Component.translatable("newgen_client.chat.shot.saved", file.getName()), false);
-				});
+				// The picture goes to the clipboard; where that fails (not Windows), its path, as before.
+				ImageClipboard.copy(file, ok -> mc.execute(() -> {
+					if (!ok) mc.keyboardHandler.setClipboard(file.getAbsolutePath());
+					mc.gui.setOverlayMessage(Component.translatable(ok ? "newgen_client.chat.shot.saved_image" : "newgen_client.chat.shot.saved", file.getName()), false);
+				}));
 			} catch (Exception e) {
 				mc.execute(() -> mc.gui.setOverlayMessage(Component.translatable("newgen_client.chat.shot.failed"), false));
 			}

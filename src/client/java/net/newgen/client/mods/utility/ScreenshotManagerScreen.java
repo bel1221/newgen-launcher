@@ -59,8 +59,12 @@ class ScreenshotManagerScreen extends Screen {
 		deleteButton = addRenderableWidget(Button.builder(Component.translatable("newgen_client.screenshot_manager.delete"), b -> askDelete())
 				.bounds(x + (w + gap), by, w, 20).build());
 		copyButton = addRenderableWidget(Button.builder(Component.translatable("newgen_client.screenshot_manager.copy"), b -> {
-			if (selected != null) minecraft.keyboardHandler.setClipboard(selected.getAbsolutePath());
-		}).bounds(x + 2 * (w + gap), by, w, 20).build());
+			// The picture itself; Shift + click copies the file path as before.
+			if (selected == null) return;
+			if (minecraft.hasShiftDown()) minecraft.keyboardHandler.setClipboard(selected.getAbsolutePath());
+			else ScreenshotMod.copyImage(selected, true);
+		}).bounds(x + 2 * (w + gap), by, w, 20)
+				.tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("newgen_client.screenshot_manager.copy.hint"))).build());
 		favButton = addRenderableWidget(Button.builder(Component.empty(), b -> {
 			if (selected != null) mod.toggleFavourite(selected.getName());
 			updateButtons();

@@ -161,7 +161,7 @@
 	"newgen_client.mod.saturation.name": "Saturation",
 	"newgen_client.mod.scoreboard.description": "Hide, scale or move the sidebar scoreboard",
 	"newgen_client.mod.scoreboard.name": "Scoreboard",
-	"newgen_client.mod.screenshot.description": "Open folder / copy path buttons after a screenshot",
+	"newgen_client.mod.screenshot.description": "Open folder / copy image / copy path buttons after a screenshot",
 	"newgen_client.mod.screenshot.name": "Screenshot",
 	"newgen_client.mod.scrollable_tooltips.description": "Scroll item tooltips with the mouse wheel",
 	"newgen_client.mod.scrollable_tooltips.name": "Scrollable Tooltips",
@@ -533,7 +533,7 @@
 	"newgen_client.screenshot_manager.title": "Screenshots",
 	"newgen_client.screenshot_manager.folder": "Open folder",
 	"newgen_client.screenshot_manager.delete": "Delete",
-	"newgen_client.screenshot_manager.copy": "Copy path",
+	"newgen_client.screenshot_manager.copy": "Copy image",
 	"newgen_client.screenshot_manager.favourite": "Favourite",
 	"newgen_client.screenshot_manager.unfavourite": "Unfavourite",
 	"newgen_client.screenshot_manager.all": "Showing: all",
@@ -672,5 +672,13 @@
 	"newgen_client.hud.view_angles.pitch": "Pitch: %s",
 	"newgen_client.hud.horse_stats.health": "Health: %s",
 	"newgen_client.hud.height_limit.text": "Height limit: %s",
-	"newgen_client.hud.memory.prefix": "Mem:"
+	"newgen_client.hud.memory.prefix": "Mem:",
+	"newgen_client.screenshot.copy_image": "[Copy image]",
+	"newgen_client.screenshot.copy_image.hint": "Copy the picture itself, ready to paste",
+	"newgen_client.screenshot.copying": "Copying image...",
+	"newgen_client.screenshot.copied_image": "Screenshot copied to the clipboard",
+	"newgen_client.screenshot.copied_path_instead": "Could not copy the image, copied its file path instead",
+	"newgen_client.screenshot_manager.copy.hint": "Copy the picture. Shift + click: copy the file path",
+	"newgen_client.chat.shot.saved_image": "Chat image saved as %s (image copied)",
+	"newgen_client.setting.copy_image_automatically": "Copy image automatically"
 }
