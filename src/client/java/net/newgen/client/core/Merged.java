@@ -43,6 +43,19 @@ public final class Merged {
 		add("ping_nametags", "ping", "nametags", (c, p, cs, ps, cOn, pOn) -> {
 			if (!pOn) ps.addProperty("show_hud", false);
 		});
+		// 2. Momentum -> Speed (the same element). Used alone, Momentum's place and look carry over and Speed is set
+		// to show what it showed: m/s, two decimals, no smoothing, horizontal unless vertical speed counted. Speed wins
+		// when both were on.
+		add("momentum", "speed", null, (c, p, cs, ps, cOn, pOn) -> {
+			if (!cOn || pOn) return;
+			for (String k : new String[]{"x", "y", "locked", "group"}) if (c.has(k)) p.add(k, c.get(k).deepCopy());
+			for (var s : cs.entrySet()) if (!s.getKey().equals("ground_speed")) ps.add(s.getKey(), s.getValue().deepCopy());
+			ps.addProperty("speed_measure", !cs.has("ground_speed") || bool(cs, "ground_speed") ? "Horizontal" : "3D");
+			ps.addProperty("speed_unit", "m/s");
+			ps.addProperty("decimals", 2);
+			ps.addProperty("smoothing", 0);
+			ps.addProperty("show_unit", true);
+		});
 	}
 
 	/** Moves every merged mod's entry into its parent; true when the file had any. */

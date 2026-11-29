@@ -282,8 +282,6 @@
 	"newgen_client.mod.menu_blur.description": "Độ nhòe của nền phía sau menu",
 	"newgen_client.mod.minimap.name": "Bản đồ nhỏ",
 	"newgen_client.mod.minimap.description": "Bản đồ nhìn từ trên xuống quanh vị trí của bạn",
-	"newgen_client.mod.momentum.name": "Tốc độ di chuyển",
-	"newgen_client.mod.momentum.description": "Tốc độ của bạn tính bằng khối mỗi giây",
 	"newgen_client.mod.nametag.name": "Thẻ tên",
 	"newgen_client.mod.nametag.description": "Hiện thẻ tên của bạn ở góc nhìn thứ ba và chỉnh độ mờ nền thẻ tên",
 	"newgen_client.mod.nick_hider.name": "Ẩn tên",

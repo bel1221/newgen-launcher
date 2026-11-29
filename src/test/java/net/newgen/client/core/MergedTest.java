@@ -110,6 +110,65 @@ class MergedTest {
 		assertTrue(bool(p, "nametags"));
 	}
 
+	// ---- 2. Speed <- Momentum ----
+
+	static final String STYLE = "\"scale\":1.5,\"text_color\":\"#FF00FF00\",\"background\":false";
+
+	@Test
+	void momentumOnSpeedOff() {
+		for (boolean ground : new boolean[]{true, false}) {
+			JsonObject root = load("{\"speed\":{\"enabled\":false,\"x\":0.0,\"y\":0.3,\"settings\":{\"speed_unit\":\"km/h\",\"smoothing\":0.5}},"
+					+ "\"momentum\":{\"enabled\":true,\"x\":0.7,\"y\":0.1,\"locked\":true,\"group\":\"g\",\"settings\":{\"ground_speed\":" + ground + "," + STYLE + "}}}");
+			JsonObject sp = root.getAsJsonObject("speed"), s = sp.getAsJsonObject("settings");
+			assertTrue(sp.get("enabled").getAsBoolean());
+			assertEquals(0.7, sp.get("x").getAsDouble(), 1e-9);
+			assertEquals(0.1, sp.get("y").getAsDouble(), 1e-9);
+			assertTrue(sp.get("locked").getAsBoolean());
+			assertEquals("g", sp.get("group").getAsString());
+			assertEquals(ground ? "Horizontal" : "3D", s.get("speed_measure").getAsString());
+			assertEquals("m/s", s.get("speed_unit").getAsString());
+			assertEquals(2, s.get("decimals").getAsInt());
+			assertEquals(0, s.get("smoothing").getAsDouble(), 1e-9);
+			assertTrue(s.get("show_unit").getAsBoolean());
+			assertEquals(1.5, s.get("scale").getAsDouble(), 1e-9);
+			assertEquals("#FF00FF00", s.get("text_color").getAsString());
+			assertFalse(s.get("background").getAsBoolean());
+			assertFalse(root.has("momentum"));
+		}
+	}
+
+	@Test
+	void speedOnMomentumOff() {
+		JsonObject root = load("{\"speed\":{\"enabled\":true,\"x\":0.2,\"settings\":{\"speed_unit\":\"km/h\",\"scale\":1.0}},"
+				+ "\"momentum\":{\"enabled\":false,\"x\":0.7,\"settings\":{\"ground_speed\":false," + STYLE + "}}}");
+		JsonObject sp = root.getAsJsonObject("speed"), s = sp.getAsJsonObject("settings");
+		assertTrue(sp.get("enabled").getAsBoolean());
+		assertEquals(0.2, sp.get("x").getAsDouble(), 1e-9);
+		assertEquals("km/h", s.get("speed_unit").getAsString());
+		assertEquals(1.0, s.get("scale").getAsDouble(), 1e-9);
+		assertFalse(s.has("speed_measure"), "Speed's own default stays");
+	}
+
+	@Test
+	void speedAndMomentumBothOnSpeedWins() {
+		JsonObject root = load("{\"speed\":{\"enabled\":true,\"x\":0.2,\"settings\":{\"speed_unit\":\"km/h\",\"scale\":1.0}},"
+				+ "\"momentum\":{\"enabled\":true,\"x\":0.7,\"settings\":{" + STYLE + "}}}");
+		JsonObject sp = root.getAsJsonObject("speed"), s = sp.getAsJsonObject("settings");
+		assertTrue(sp.get("enabled").getAsBoolean());
+		assertEquals(0.2, sp.get("x").getAsDouble(), 1e-9);
+		assertEquals("km/h", s.get("speed_unit").getAsString());
+		assertEquals(1.0, s.get("scale").getAsDouble(), 1e-9);
+	}
+
+	@Test
+	void speedAfterMomentumRoundTrips() {
+		var sp = roundTrip("{\"speed\":{\"enabled\":false},\"momentum\":{\"enabled\":true,\"settings\":{\"ground_speed\":false}}}",
+				net.newgen.client.mods.hud.SpeedMod::new);
+		assertTrue(sp.enabled);
+		assertEquals("3D", ((Setting.Choice) get(sp, "speed_measure")).value);
+		assertEquals("m/s", ((Setting.Choice) get(sp, "speed_unit")).value);
+	}
+
 	// ---- the menu state ----
 
 	@Test

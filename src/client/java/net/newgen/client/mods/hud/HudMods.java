@@ -59,7 +59,6 @@ public final class HudMods {
 		Mods.register(CATEGORY, LOCATOR_BAR);
 		Mods.register(CATEGORY, new MediaPlayerMod());
 		Mods.register(CATEGORY, new MemoryMod());
-		Mods.register(CATEGORY, new MomentumMod());
 		Mods.register(CATEGORY, new PackDisplayMod());
 		Mods.register(CATEGORY, new PingMod());
 		Mods.register(CATEGORY, new PlaytimeMod());
