@@ -64,6 +64,15 @@ public final class Merged {
 			ps.addProperty("recolour", custom);
 			if (custom && cs.has("glint_color")) ps.add("color", cs.get("glint_color").deepCopy());
 		});
+		// 4. Overlays -> Clean View: "Screen overlays". One wobble slider (distortion): Clean View on with "No nausea"
+		// (default on) -> 0; else Overlays on -> its value; else 100. Clean View off before -> its own hides stay off.
+		add("overlay", "clean_view", "overlays", (c, p, cs, ps, cOn, pOn) -> {
+			boolean nausea = !ps.has("nausea") || bool(ps, "nausea");
+			if (pOn && nausea) ps.addProperty("distortion", 0);
+			else if (cOn) ps.add("distortion", cs.has("distortion") ? cs.get("distortion").deepCopy() : new com.google.gson.JsonPrimitive(100));
+			else ps.addProperty("distortion", 100);
+			if (!pOn && cOn) for (String own : new String[]{"own_particles", "lightning", "wither_aura"}) ps.addProperty(own, false);
+		});
 	}
 
 	/** Moves every merged mod's entry into its parent; true when the file had any. */

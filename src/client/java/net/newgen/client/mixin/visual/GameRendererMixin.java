@@ -4,15 +4,15 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.client.Camera;
 import net.minecraft.client.renderer.GameRenderer;
+import net.newgen.client.mods.visual.CleanViewMod;
 import net.newgen.client.mods.visual.FovMod;
 import net.newgen.client.mods.visual.HurtCamMod;
 import net.newgen.client.mods.visual.MenuBlurMod;
-import net.newgen.client.mods.visual.OverlayMod;
 import net.newgen.client.mods.visual.ZoomMod;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** FOV, Zoom, Hurt Cam, Menu Blur and the nausea / portal distortion of Overlays. */
+/** FOV, Zoom, Hurt Cam, Menu Blur and the nausea / portal wobble of Clean View. */
 @Mixin(GameRenderer.class)
 public class GameRendererMixin {
 	// The only Integer read in getFov is the FOV option.
@@ -51,9 +51,10 @@ public class GameRendererMixin {
 		return original && ZoomMod.I.showHand();
 	}
 
-	// The only Math.max(float, float) in renderLevel is the nausea / portal distortion strength.
+	// The only Math.max(float, float) in renderLevel is the nausea / portal distortion strength (0 = no wobble at all:
+	// the game skips the wobble when it is not above 0).
 	@ModifyExpressionValue(method = "renderLevel", at = @At(value = "INVOKE", target = "Ljava/lang/Math;max(FF)F", remap = false))
 	private float newgen$distortion(float original) {
-		return OverlayMod.I.enabled ? original * (float) OverlayMod.I.distortion.get() / 100f : original;
+		return CleanViewMod.I.enabled ? original * (float) CleanViewMod.I.distortion.get() / 100f : original;
 	}
 }

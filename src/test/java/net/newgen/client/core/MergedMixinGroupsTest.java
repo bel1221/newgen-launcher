@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.function.Supplier;
 
+import net.newgen.client.mods.visual.CleanViewMod;
 import net.newgen.client.mods.visual.GlintColorizerMod;
 import org.junit.jupiter.api.Test;
 
@@ -79,5 +80,69 @@ class MergedMixinGroupsTest {
 		GlintColorizerMod g = roundTrip("{\"glint_colorizer\":{\"enabled\":false},\"shiny_pots\":{\"enabled\":false}}", fresh(GlintColorizerMod.class));
 		assertFalse(g.enabled);
 		assertFalse(g.potions.value);
+	}
+
+	// ---- 4. Clean View <- Overlays ----
+
+	static final String OVERLAY_ON = "\"overlay\":{\"enabled\":true,\"settings\":{\"hide_fire\":true,\"lower_fire\":0.5,\"hide_pumpkin\":false,"
+			+ "\"hide_powder_snow\":true,\"hide_water\":true,\"pumpkin_opacity\":40,\"distortion\":35}}";
+
+	@Test
+	void overlayOnCleanViewOff() {
+		CleanViewMod v = roundTrip("{\"clean_view\":{\"enabled\":false,\"settings\":{\"own_particles\":true,\"lightning\":true,\"nausea\":true}}," + OVERLAY_ON + "}", fresh(CleanViewMod.class));
+		assertTrue(v.enabled);
+		assertTrue(v.overlaysOn());
+		assertTrue(v.hideFire.value);
+		assertEquals(0.5, v.lowerFire.get(), 1e-9);
+		assertFalse(v.hidePumpkin.value);
+		assertTrue(v.hidePowderSnow.value);
+		assertTrue(v.hideWater.value);
+		assertEquals(40, v.pumpkinOpacity.get(), 1e-9);
+		assertEquals(35, v.distortion.get(), 1e-9, "Overlays' wobble value, Clean View's nausea was not active");
+		assertFalse(v.ownParticles.value, "Clean View was off: its hides stay off");
+		assertFalse(v.lightning.value);
+		assertFalse(v.witherAura.value);
+	}
+
+	@Test
+	void cleanViewOnOverlayOff() {
+		CleanViewMod v = roundTrip("{\"clean_view\":{\"enabled\":true,\"settings\":{\"own_particles\":false,\"lightning\":true,\"nausea\":true}},"
+				+ "\"overlay\":{\"enabled\":false,\"settings\":{\"distortion\":35,\"hide_pumpkin\":true}}}", fresh(CleanViewMod.class));
+		assertTrue(v.enabled);
+		assertFalse(v.overlaysOn());
+		assertEquals(0, v.distortion.get(), 1e-9, "No nausea -> no wobble");
+		assertFalse(v.ownParticles.value);
+		assertTrue(v.lightning.value);
+	}
+
+	@Test
+	void cleanViewOnWithoutNauseaOverlayOff() {
+		CleanViewMod v = roundTrip("{\"clean_view\":{\"enabled\":true,\"settings\":{\"nausea\":false}},"
+				+ "\"overlay\":{\"enabled\":false,\"settings\":{\"distortion\":35}}}", fresh(CleanViewMod.class));
+		assertEquals(100, v.distortion.get(), 1e-9, "the wobble was untouched");
+		assertFalse(v.overlaysOn());
+	}
+
+	@Test
+	void cleanViewBothOn() {
+		CleanViewMod v = roundTrip("{\"clean_view\":{\"enabled\":true,\"settings\":{\"nausea\":true,\"lightning\":true}}," + OVERLAY_ON + "}", fresh(CleanViewMod.class));
+		assertTrue(v.overlaysOn());
+		assertEquals(0, v.distortion.get(), 1e-9, "Clean View's no-nausea zeroed the wobble whatever Overlays scaled it to");
+		assertTrue(v.lightning.value);
+		assertTrue(v.hideWater.value);
+	}
+
+	@Test
+	void cleanViewBothOnNauseaOff() {
+		CleanViewMod v = roundTrip("{\"clean_view\":{\"enabled\":true,\"settings\":{\"nausea\":false}}," + OVERLAY_ON + "}", fresh(CleanViewMod.class));
+		assertEquals(35, v.distortion.get(), 1e-9);
+	}
+
+	@Test
+	void cleanViewBothOff() {
+		CleanViewMod v = roundTrip("{\"clean_view\":{\"enabled\":false},\"overlay\":{\"enabled\":false}}", fresh(CleanViewMod.class));
+		assertFalse(v.enabled);
+		assertFalse(v.overlays.value);
+		assertEquals(100, v.distortion.get(), 1e-9);
 	}
 }
