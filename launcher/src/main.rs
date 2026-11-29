@@ -3,6 +3,7 @@
 mod auth;
 mod burst;
 mod config;
+mod downloads;
 mod game;
 mod i18n;
 mod whats_new;

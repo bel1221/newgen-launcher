@@ -32,7 +32,8 @@ The installer lands in `dist\` (not committed), renamed to `Newgen Launcher Setu
 | Path | What it is |
 |---|---|
 | `config.json` | Server address, Minecraft and Fabric versions, account API and file-list addresses, RAM, links, the player-count address (`statusUrl`) and the tagline (`tagline`, in English and Vietnamese). It is built into the launcher. |
-| `mods/` | The client mods shipped with the launcher (not in git). Anything else in the player's mods folder blocks Play. |
+| `mods/` | The client mods shipped with the launcher (not in git). Anything else in the player's mods folder blocks Play, except the `downloadedMods` below. |
+| `config.json` → `downloadedMods` | Mods whose licences forbid rehosting (EntityCulling, fzzy_config, and Particle Core, which needs fzzy_config). On Play the launcher downloads each pinned file from `cdn.modrinth.com` into the game's `mods\`, checks its sha512 (3 tries), and starts without it if that fails. A mod dropped from the list is removed (`launcher/src/downloads.rs`; record in `Newgen Launcher\downloaded-mods.json`). |
 | `manifest.example.json` | An example of the file list the launcher syncs (`manifestUrl`). |
 | `launcher/src/` | The launcher code: `game.rs` (launch, on OneLauncher's core), `sync.rs`, `mods.rs`, `auth.rs`, `status.rs`, `video.rs`, `burst.rs`, `i18n.rs` (English and Vietnamese), `ui/` (screens) |
 | `launcher/assets/` | Fonts (Be Vietnam Pro, JetBrains Mono), icons, theme, NewGen logo, weapon models, website section cards |
@@ -61,6 +62,7 @@ $env:NEWGEN_DATA_ROOT = "C:\qa-root"; $env:NEWGEN_BUNDLED_MODS = "C:\qa-root\bun
 Log in ──► POST {apiBaseUrl}/launcher/login                 (offline dev mode if apiBaseUrl is empty)
 Play   ──► sync files from manifestUrl                       (skipped if empty)
        ──► install bundled mods, refuse added mods
+       ──► download downloadedMods from Modrinth, sha512-checked   (never blocks Play)
        ──► POST {apiBaseUrl}/launcher/join-token             (one-time token)
        ──► write <game dir>/config/launcher-auth.json         (the client mod reads and deletes it)
        ──► download Java / Minecraft / Fabric if needed, start the game with --quickPlayMultiplayer

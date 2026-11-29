@@ -74,6 +74,8 @@ strings! {
     DownloadingJava: "Downloading Java", "Đang tải Java";
     Downloading: "Downloading {}", "Đang tải {}";
     DownloadingGameFiles: "Downloading game files", "Đang tải file game";
+    DownloadingMod: "Downloading mod {} ({}/{})", "Đang tải mod {} ({}/{})";
+    ModDownloadSkipped: "Could not download {} ({}); starting without it", "Không tải được {} ({}); game sẽ chạy mà không có mod này";
     // Errors the launcher writes
     LoginUnreachable: "Could not reach the login server", "Không kết nối được máy chủ đăng nhập";
     LoginServerError: "Login server error ({})", "Lỗi máy chủ đăng nhập ({})";

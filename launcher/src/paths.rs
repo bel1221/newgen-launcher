@@ -57,6 +57,11 @@ pub fn installed_mods_record() -> PathBuf {
     launcher_dir().join("installed-mods.json")
 }
 
+/// What `downloads.rs` put in the game's mods folder (file name → sha512).
+pub fn downloaded_mods_record() -> PathBuf {
+    launcher_dir().join("downloaded-mods.json")
+}
+
 fn exe_dir() -> Option<PathBuf> {
     std::env::current_exe().ok()?.parent().map(Path::to_path_buf)
 }

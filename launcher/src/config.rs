@@ -33,6 +33,10 @@ pub struct Config {
     /// "N players online" on the Play screen; empty = the line shows without a count.
     #[serde(default = "default_status_url")]
     pub status_url: String,
+    /// Mods downloaded from Modrinth on Play instead of shipped (licences that forbid
+    /// rehosting); see `downloads.rs`.
+    #[serde(default)]
+    pub downloaded_mods: Vec<crate::downloads::DownloadedMod>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

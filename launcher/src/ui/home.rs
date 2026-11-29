@@ -18,7 +18,7 @@ use crate::config::config;
 use crate::game::{self, EventSender, LauncherEvent};
 use crate::i18n::{S, Text, fill, trf};
 use crate::mods::{self, ModsError};
-use crate::{paths, settings, status, sync};
+use crate::{downloads, paths, settings, status, sync};
 
 /// Window y where the site cards start; panels on the right end 16 px above it.
 const CARDS_TOP: f32 = app::HEIGHT - EDGE - 148.;
@@ -469,9 +469,14 @@ async fn launch(session: Session, ui: EventSender) -> Result<(), String> {
     })
     .await?;
 
-    // After the sync, so nothing gets past it: install the bundled mods, refuse anything else
-    let installed = tokio::task::spawn_blocking(|| {
-        mods::install_mods(&paths::bundled_mods_dir(), &paths::game_dir().join("mods"), &paths::installed_mods_record())
+    // After the sync, so nothing gets past it: install the bundled mods, refuse anything else.
+    // The mods we download (downloads.rs) are allowed; ones the list dropped are removed first.
+    let mods_dir = paths::game_dir().join("mods");
+    let dir = mods_dir.clone();
+    let installed = tokio::task::spawn_blocking(move || {
+        let list = &config.downloaded_mods;
+        downloads::remove_dropped(&dir, list, &paths::downloaded_mods_record()).map_err(ModsError::Other)?;
+        mods::install_mods(&paths::bundled_mods_dir(), &dir, &paths::installed_mods_record(), &downloads::allowed_names(list))
     })
     .await
     .map_err(|err| err.to_string())?;
@@ -489,6 +494,29 @@ async fn launch(session: Session, ui: EventSender) -> Result<(), String> {
                 .await;
             return Err(message);
         }
+    }
+
+    // Mods we may not rehost come from Modrinth; a failure (offline) never blocks Play
+    let client = downloads::http_client();
+    let progress = ui.clone();
+    let skipped = match client {
+        Ok(client) => {
+            downloads::sync(
+                &mods_dir,
+                &config.downloaded_mods,
+                &paths::downloaded_mods_record(),
+                Duration::from_secs(2),
+                move |url| downloads::fetch(client.clone(), url),
+                move |p| drop(progress.send(LauncherEvent::Progress { task: p.task, current: p.current, total: p.total })),
+            )
+            .await
+        }
+        Err(err) => config.downloaded_mods.iter().map(|e| (e.file.clone(), err.clone())).collect(),
+    };
+    for (file, reason) in skipped {
+        let line = trf(S::ModDownloadSkipped, &[&file, &reason]);
+        tracing::warn!("{line}");
+        let _ = ui.send(LauncherEvent::Log(line));
     }
 
     status(S::GettingTicket);

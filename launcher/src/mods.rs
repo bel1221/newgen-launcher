@@ -3,7 +3,7 @@
 //! It is checked once, before the game starts, on the player's own PC: it stops casual attempts
 //! only. Real enforcement needs a server-side check.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use sha2::{Digest, Sha256};
@@ -37,14 +37,16 @@ fn bundled_hashes(bundled_dir: &Path) -> BTreeMap<String, String> {
 /// Names of everything in the game's mods folder (files and subfolders) that is not a bundled
 /// jar. A file under a bundled jar's name is never listed: [`install_mods`] overwrites it with the
 /// bundled copy, so an old version or a tampered copy is undone instead of blamed on the player.
-pub fn added_mods(bundled_dir: &Path, mods_dir: &Path) -> Vec<String> {
+/// Names in `allowed` (the mods the launcher downloads, `downloads.rs`) are never listed either:
+/// `downloads::sync` replaces or removes any copy that lacks the pinned sha512.
+pub fn added_mods(bundled_dir: &Path, mods_dir: &Path, allowed: &BTreeSet<String>) -> Vec<String> {
     let Ok(entries) = std::fs::read_dir(mods_dir) else { return Vec::new() };
     let bundled = bundled_hashes(bundled_dir);
     let mut added: Vec<String> = entries
         .flatten()
         .filter(|entry| {
             let name = entry.file_name().to_string_lossy().into_owned();
-            !(entry.file_type().is_ok_and(|t| t.is_file()) && bundled.contains_key(&name))
+            !(entry.file_type().is_ok_and(|t| t.is_file()) && (bundled.contains_key(&name) || allowed.contains(&name)))
         })
         .map(|entry| entry.file_name().to_string_lossy().into_owned())
         .collect();
@@ -58,7 +60,12 @@ pub fn added_mods(bundled_dir: &Path, mods_dir: &Path) -> Vec<String> {
 /// bundled jar removes its own old jar instead of blaming the player. A file that can't be
 /// replaced or removed (usually: the game is still running and holds it open) fails with
 /// [`ModsError::Other`], never with `Added`.
-pub fn install_mods(bundled_dir: &Path, mods_dir: &Path, record_file: &Path) -> Result<(), ModsError> {
+pub fn install_mods(
+    bundled_dir: &Path,
+    mods_dir: &Path,
+    record_file: &Path,
+    allowed: &BTreeSet<String>,
+) -> Result<(), ModsError> {
     let other = |err: std::io::Error| ModsError::Other(err.to_string());
     let locked = |err: std::io::Error| {
         ModsError::Other(format!("{} ({err})", crate::i18n::tr(crate::i18n::S::ModsLocked)))
@@ -78,7 +85,7 @@ pub fn install_mods(bundled_dir: &Path, mods_dir: &Path, record_file: &Path) -> 
         let Some(base) = Path::new(name).file_name() else { continue };
         let file = mods_dir.join(base);
         // A bundled name is replaced below; only dropped/renamed jars need removing here
-        if bundled.contains_key(name) || !file.is_file() {
+        if bundled.contains_key(name) || allowed.contains(name) || !file.is_file() {
             continue;
         }
         // Unreadable: held open by the game; don't let it fall through to "added"
@@ -90,7 +97,7 @@ pub fn install_mods(bundled_dir: &Path, mods_dir: &Path, record_file: &Path) -> 
     for name in bundled.keys() {
         let _ = std::fs::remove_file(mods_dir.join(format!("{name}.part"))); // left by a crashed copy
     }
-    let added = added_mods(bundled_dir, mods_dir);
+    let added = added_mods(bundled_dir, mods_dir, allowed);
     if !added.is_empty() {
         return Err(ModsError::Added(added));
     }
@@ -136,7 +143,7 @@ mod tests {
         let bundled_dir = tmp.join("bundled");
         let mods_dir = tmp.join("game").join("mods");
         let record = tmp.join("record.json");
-        let blocked = || match install_mods(&bundled_dir, &mods_dir, &record) {
+        let blocked = || match install_mods(&bundled_dir, &mods_dir, &record, &BTreeSet::new()) {
             Ok(()) => Vec::new(),
             Err(ModsError::Added(names)) => names,
             Err(ModsError::Other(err)) => panic!("{err}"),
@@ -146,19 +153,19 @@ mod tests {
         fs::write(bundled_dir.join("a.jar"), "A").unwrap();
         fs::write(bundled_dir.join("b.jar"), "B").unwrap();
 
-        assert!(added_mods(&bundled_dir, &mods_dir).is_empty()); // no mods folder yet
+        assert!(added_mods(&bundled_dir, &mods_dir, &BTreeSet::new()).is_empty()); // no mods folder yet
         assert!(blocked().is_empty()); // clean: installs
         assert_eq!(sorted(&mods_dir), ["a.jar", "b.jar"]);
-        assert!(added_mods(&bundled_dir, &mods_dir).is_empty());
+        assert!(added_mods(&bundled_dir, &mods_dir, &BTreeSet::new()).is_empty());
 
         fs::write(mods_dir.join("cheat.jar"), "X").unwrap(); // one extra jar
-        assert_eq!(added_mods(&bundled_dir, &mods_dir), ["cheat.jar"]);
+        assert_eq!(added_mods(&bundled_dir, &mods_dir, &BTreeSet::new()), ["cheat.jar"]);
         assert_eq!(blocked(), ["cheat.jar"]);
         assert!(mods_dir.join("cheat.jar").exists()); // never deleted
         fs::remove_file(mods_dir.join("cheat.jar")).unwrap();
 
         fs::write(mods_dir.join("a.jar"), "not A").unwrap(); // tampered copy under our name
-        assert!(added_mods(&bundled_dir, &mods_dir).is_empty());
+        assert!(added_mods(&bundled_dir, &mods_dir, &BTreeSet::new()).is_empty());
         assert!(blocked().is_empty());
         assert_eq!(fs::read_to_string(mods_dir.join("a.jar")).unwrap(), "A"); // replaced
         fs::remove_file(mods_dir.join("a.jar")).unwrap();
@@ -192,10 +199,10 @@ mod tests {
         fs::write(mods_dir.join("newgen-client-1.0.0.jar"), "old").unwrap();
         fs::write(mods_dir.join("cheat.jar"), "X").unwrap();
         // A really added jar still blocks, and nothing is touched yet
-        assert!(matches!(install_mods(&bundled_dir, &mods_dir, &tmp.join("r.json")),
+        assert!(matches!(install_mods(&bundled_dir, &mods_dir, &tmp.join("r.json"), &BTreeSet::new()),
             Err(ModsError::Added(names)) if names == ["cheat.jar"]));
         fs::remove_file(mods_dir.join("cheat.jar")).unwrap();
-        assert!(install_mods(&bundled_dir, &mods_dir, &tmp.join("r.json")).is_ok());
+        assert!(install_mods(&bundled_dir, &mods_dir, &tmp.join("r.json"), &BTreeSet::new()).is_ok());
         assert_eq!(fs::read_to_string(mods_dir.join("newgen-client-1.0.0.jar")).unwrap(), "new");
         assert_eq!(sorted(&mods_dir), ["newgen-client-1.0.0.jar"]);
         fs::remove_dir_all(&tmp).unwrap();
@@ -217,18 +224,18 @@ mod tests {
         // Replacing an outdated bundled-name jar fails
         fs::write(mods_dir.join("a.jar"), "old").unwrap();
         let hold = open_exclusive(&mods_dir.join("a.jar"));
-        assert!(matches!(install_mods(&bundled_dir, &mods_dir, &record), Err(ModsError::Other(_))));
+        assert!(matches!(install_mods(&bundled_dir, &mods_dir, &record, &BTreeSet::new()), Err(ModsError::Other(_))));
         assert!(!mods_dir.join("a.jar.part").exists());
         drop(hold);
-        assert!(install_mods(&bundled_dir, &mods_dir, &record).is_ok());
+        assert!(install_mods(&bundled_dir, &mods_dir, &record, &BTreeSet::new()).is_ok());
 
         // Removing a recorded jar that the update dropped fails
         fs::write(&record, r#"{"a.jar":"x","gone.jar":"4b68ab3847feda7d6c62c1fbcbeebfa35eab7351ed5e78f4ddadea5df64b8015"}"#).unwrap(); // sha256("X")
         fs::write(mods_dir.join("gone.jar"), "X").unwrap();
         let hold = open_exclusive(&mods_dir.join("gone.jar"));
-        assert!(matches!(install_mods(&bundled_dir, &mods_dir, &record), Err(ModsError::Other(_))));
+        assert!(matches!(install_mods(&bundled_dir, &mods_dir, &record, &BTreeSet::new()), Err(ModsError::Other(_))));
         drop(hold);
-        assert!(install_mods(&bundled_dir, &mods_dir, &record).is_ok());
+        assert!(install_mods(&bundled_dir, &mods_dir, &record, &BTreeSet::new()).is_ok());
         assert_eq!(sorted(&mods_dir), ["a.jar"]);
         fs::remove_dir_all(&tmp).unwrap();
     }
@@ -236,7 +243,7 @@ mod tests {
     #[test]
     fn no_bundled_mods_is_an_error() {
         let tmp = std::env::temp_dir().join(format!("newgen-mods-empty-{}", uuid::Uuid::new_v4()));
-        let result = install_mods(&tmp.join("none"), &tmp.join("mods"), &tmp.join("r.json"));
+        let result = install_mods(&tmp.join("none"), &tmp.join("mods"), &tmp.join("r.json"), &BTreeSet::new());
         assert!(matches!(result, Err(ModsError::Other(_))));
         let _ = fs::remove_dir_all(&tmp);
     }
