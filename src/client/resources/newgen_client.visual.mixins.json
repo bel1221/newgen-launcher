@@ -8,6 +8,7 @@
 		"OptionsAccessor",
 		"ScreenBlurMixin",
 		"EntityHitboxDebugRendererMixin",
+		"EquipmentLayerRendererMixin",
 		"ClientLevelMixin",
 		"DebugRendererMixin",
 		"EmoteCapeLayerMixin",
