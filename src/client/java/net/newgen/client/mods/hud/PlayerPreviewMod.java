@@ -24,7 +24,7 @@ public class PlayerPreviewMod extends HudMod {
 	private final Setting.Num modelSize = num("model_size", "Model size", 30, 10, 100, 1);
 
 	public PlayerPreviewMod() {
-		super("player_preview", "Player Preview", "Your own player model on the screen", 0.02f, 0.6f);
+		super("player_preview", "Player Preview", "Your own player model on the screen", 1f, 0.35f);
 		background.value = false;
 	}
 
