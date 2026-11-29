@@ -13,7 +13,7 @@ import org.lwjgl.glfw.GLFW;
 
 /**
  * The pause menu in our system (over the game's own blur): every vanilla button drawn as ours (the vanilla
- * one stays, hidden, and does the work), and two of ours on top: NewGen mods and Edit HUD.
+ * one stays, hidden, and does the work), on a glass panel. Our menu opens with Right Shift.
  */
 public final class PauseRestyle {
 	private PauseRestyle() {
@@ -41,14 +41,10 @@ public final class PauseRestyle {
 			b.visible = false;
 			ours.add(btn);
 		}
-		// Ours under the column (above it is the menu title): NewGen mods and Edit HUD, side by side.
-		int half = (right - left - 4) / 2, y = Math.min(bottom + 4, height - 24);
-		ours.add(new Ui.Btn(left, y, half, 20, Ui.tr("pause.mods"), Ui.I_GRID, Ui.PRIMARY, Ui.CAPS, () -> mc.setScreen(new ModsScreen(screen))));
-		ours.add(new Ui.Btn(right - half, y, half, 20, Ui.tr("pause.edit_hud"), Ui.I_LAYOUT, Ui.DARK, Ui.CAPS, () -> mc.setScreen(new HubScreen())));
 		widgets.addAll(ours);
-		// The glass panel behind the column: index 0 of Fabric's button list is placed before the first button in
-		// the screen's draw order, so it is drawn after the blur and under every button.
-		widgets.add(0, new Panel(left - 10, top - 10, right - left + 20, y + 20 + 10 - (top - 10)));
+		// The glass panel behind the column (10 on every side): index 0 of Fabric's button list is placed before the
+		// first button in the screen's draw order, so it is drawn after the blur and under every button.
+		widgets.add(0, new Panel(left - 10, top - 10, right - left + 20, bottom - top + 20));
 	}
 
 	/** The glass panel behind the buttons: takes no clicks, no focus, no narration. */

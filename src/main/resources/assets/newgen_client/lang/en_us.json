@@ -652,8 +652,6 @@
 	"newgen_client.hud.preview": "Preview",
 	"newgen_client.error.retry": "Try again",
 	"newgen_client.emotes.add": "+ Add emote (click to fill this slot)",
-	"newgen_client.pause.mods": "NewGen mods",
-	"newgen_client.pause.edit_hud": "Edit HUD",
 	"newgen_client.screenshot.open": "[Open folder]",
 	"newgen_client.screenshot.open.hint": "Open the screenshots folder",
 	"newgen_client.screenshot.copy": "[Copy path]",

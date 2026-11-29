@@ -1231,8 +1231,6 @@
 	"newgen_client.hud.preview": "Xem trước",
 	"newgen_client.error.retry": "Thử lại",
 	"newgen_client.emotes.add": "+ Thêm emote (nhấp để điền ô này)",
-	"newgen_client.pause.mods": "Mod NewGen",
-	"newgen_client.pause.edit_hud": "Sửa HUD",
 	"newgen_client.screenshot.open": "[Mở thư mục]",
 	"newgen_client.screenshot.open.hint": "Mở thư mục ảnh chụp màn hình",
 	"newgen_client.screenshot.copy": "[Sao chép đường dẫn]",
