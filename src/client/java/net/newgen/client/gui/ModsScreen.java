@@ -225,10 +225,23 @@ public class ModsScreen extends Screen {
 		return Math.max(11, Math.min(SIDE_ROW, (bulkTop() - SP_S - barY()) / TABS.length - sideGap()));
 	}
 
-	/** The "NewGen" word after the mark: dropped when the header is too narrow for it and every tab (big GUI scale). */
-	private boolean wordmark() {
-		int tabs = tabW(Ui.tr("mods"), false) + 4 + tabW(optionsLabel(), true) + 4 + tabW(Ui.tr("theme"), true);
-		return px + pad + 18 + Ui.width("NewGen", Ui.TITLE) + 14 + tabs < profilesX() - 4;
+	/** The header tabs: Mods (this screen), Options (the game's own options), Theme (our look and sounds), Keybinds. */
+	private static final int[] TAB_GLYPHS = {Ui.I_GRID, Ui.I_GEAR, Ui.I_PALETTE, Ui.I_KEYBOARD};
+	private static final boolean[] TAB_HAS_ICON = {false, true, true, true};
+
+	private static String[] tabLabels() {
+		return new String[]{Ui.tr("mods"), optionsLabel(), Ui.tr("theme"), Ui.tr("keys")};
+	}
+
+	/**
+	 * Where the tabs go, between the mark and the profile button. The "NewGen" word goes first when it is narrow
+	 * (big GUI scale, long labels), then labels give way to icons; no tab is ever left out.
+	 */
+	private MenuLayout.Tabs tabs() {
+		String[] labels = tabLabels();
+		int[] widths = new int[labels.length];
+		for (int i = 0; i < labels.length; i++) widths[i] = Ui.width(labels[i], Ui.CAPS);
+		return MenuLayout.tabs(px + pad + 18, Ui.width("NewGen", Ui.TITLE), profilesX() - 4, widths, TAB_HAS_ICON);
 	}
 
 	/** Between two sidebar rows: 4, or 2 when the GUI has little room. */
@@ -288,16 +301,6 @@ public class ModsScreen extends Screen {
 		return bulkRect(0)[1];
 	}
 
-	/** The header tab after Theme: the Keybinds page. */
-	private int keysX() {
-		return tabX(2) + tabW(Ui.tr("theme"), true) + 4;
-	}
-
-	/** A header tab sized to its label (and its icon, 10 + 5 wide, when it has one). */
-	private static int tabW(String label, boolean icon) {
-		return Ui.width(label, Ui.CAPS) + 16 + (icon ? 15 : 0);
-	}
-
 	/** A mod's name and description in the game's language (newgen_client.mod.<id>.name / .description), else as written. */
 	private static String modName(Mod mod) {
 		return translated("newgen_client.mod." + mod.id + ".name", mod.name);
@@ -341,14 +344,6 @@ public class ModsScreen extends Screen {
 	/** The game's own word for its options, so the title screen and this menu spell it the same. */
 	private static String optionsLabel() {
 		return net.minecraft.client.resources.language.I18n.get("menu.options").replace("...", "").trim();
-	}
-
-	/** The header tabs after the name: Mods (this screen), Options (the game's own options), Theme (our look and sounds). */
-	private int tabX(int i) {
-		int x = px + pad + 18 + (wordmark() ? Ui.width("NewGen", Ui.TITLE) + 14 : 4);
-		if (i >= 1) x += tabW(Ui.tr("mods"), false) + 4;
-		if (i >= 2) x += tabW(optionsLabel(), true) + 4;
-		return x;
 	}
 
 	/** Width of the bottom-left button: "Reset to defaults". */
@@ -630,20 +625,19 @@ public class ModsScreen extends Screen {
 
 		// Header: icon and name, the two tabs, the close button.
 		Ui.icon(g, px + pad, py + (header - 14) / 2, 14);
-		if (wordmark()) Ui.text(g, "NewGen", px + pad + 18, py + (header - 7) / 2, Ui.TEXT, Ui.TITLE);
-		String mods = Ui.tr("mods"), options = optionsLabel();
-		Ui.button(g, tabX(0), headY(), tabW(mods, false), BUTTON_H, mods, Ui.inside(mouseX, mouseY, tabX(0), headY(), tabW(mods, false), BUTTON_H),
-				themeView() ? Ui.DARK : Ui.SELECTED, Ui.CAPS);
-		Ui.button(g, tabX(1), headY(), tabW(options, true), BUTTON_H, options, Ui.I_GEAR,
-				Ui.inside(mouseX, mouseY, tabX(1), headY(), tabW(options, true), BUTTON_H) ? 1f : 0f, Ui.DARK, Ui.CAPS);
-		String theme = Ui.tr("theme");
-		Ui.button(g, tabX(2), headY(), tabW(theme, true), BUTTON_H, theme, Ui.I_PALETTE,
-				Ui.inside(mouseX, mouseY, tabX(2), headY(), tabW(theme, true), BUTTON_H) ? 1f : 0f, themeView() ? Ui.SELECTED : Ui.DARK, Ui.CAPS);
-		String keys = Ui.tr("keys");
-		if (keysX() + tabW(keys, true) < profilesX() - 4)
-			Ui.button(g, keysX(), headY(), tabW(keys, true), BUTTON_H, keys, Ui.I_KEYBOARD,
-					Ui.inside(mouseX, mouseY, keysX(), headY(), tabW(keys, true), BUTTON_H) ? 1f : 0f, Ui.DARK, Ui.CAPS);
+		if (tabs().wordmark()) Ui.text(g, "NewGen", px + pad + 18, py + (header - 7) / 2, Ui.TEXT, Ui.TITLE);
 		tip = null;
+		// Mods, Options, Theme, Keybinds: always all four; a narrow header drops the word, then shows icons alone.
+		MenuLayout.Tabs tabs = tabs();
+		String[] labels = tabLabels();
+		for (int i = 0; i < labels.length; i++) {
+			boolean over = Ui.inside(mouseX, mouseY, tabs.x()[i], headY(), tabs.w()[i], BUTTON_H);
+			boolean current = i == 0 ? !themeView() : i == 2 && themeView();
+			int glyph = i == 0 && !tabs.icon()[i] ? -1 : TAB_GLYPHS[i];
+			Ui.button(g, tabs.x()[i], headY(), tabs.w()[i], BUTTON_H, tabs.icon()[i] ? "" : labels[i], glyph, over ? 1f : 0f,
+					current ? Ui.SELECTED : Ui.DARK, Ui.CAPS);
+			if (over && tabs.icon()[i]) tip = labels[i];
+		}
 		// Profiles and the notifications bell sit left of the close button.
 		Ui.button(g, profilesX(), headY(), BUTTON_H, BUTTON_H, "", Ui.I_USER, Ui.inside(mouseX, mouseY, profilesX(), headY(), BUTTON_H, BUTTON_H) ? 1f : 0f, Ui.DARK, Ui.CAPS);
 		if (Ui.inside(mouseX, mouseY, profilesX(), headY(), BUTTON_H, BUTTON_H)) tip = Ui.tr("profiles");
@@ -1288,21 +1282,18 @@ public class ModsScreen extends Screen {
 			onClose();
 			return true;
 		}
-		if (left && Ui.inside(mx, my, tabX(0), headY(), tabW(Ui.tr("mods"), false), BUTTON_H)) {
-			selected = null;
-			return true;
-		}
-		if (left && Ui.inside(mx, my, tabX(2), headY(), tabW(Ui.tr("theme"), true), BUTTON_H)) {
-			selected = themeMod();
-			rowScroll = rowGoal = 0;
-			return true;
-		}
-		if (left && Ui.inside(mx, my, keysX(), headY(), tabW(Ui.tr("keys"), true), BUTTON_H) && keysX() + tabW(Ui.tr("keys"), true) < profilesX() - 4) {
-			minecraft.setScreen(new KeybindsScreen(this));
-			return true;
-		}
-		if (left && Ui.inside(mx, my, tabX(1), headY(), tabW(optionsLabel(), true), BUTTON_H)) {
-			minecraft.setScreen(new OptionsScreen(this, minecraft.options));
+		MenuLayout.Tabs tabs = tabs();
+		for (int i = 0; i < tabs.x().length && left; i++) {
+			if (!Ui.inside(mx, my, tabs.x()[i], headY(), tabs.w()[i], BUTTON_H)) continue;
+			switch (i) {
+				case 0 -> selected = null;
+				case 1 -> minecraft.setScreen(new OptionsScreen(this, minecraft.options));
+				case 2 -> {
+					selected = themeMod();
+					rowScroll = rowGoal = 0;
+				}
+				default -> minecraft.setScreen(new KeybindsScreen(this));
+			}
 			return true;
 		}
 		int sx = px + pad;
