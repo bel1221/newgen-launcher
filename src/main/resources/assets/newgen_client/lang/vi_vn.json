@@ -492,7 +492,6 @@
 	"newgen_client.hud.key.group": "Ctrl + G: nhóm; Ctrl + Shift + G: bỏ nhóm",
 	"newgen_client.hud.key.lock": "L: khóa hoặc mở khóa",
 	"newgen_client.hud.key.all": "Ctrl + A: chọn tất cả",
-	"newgen_client.hud.key.grid": "G: lưới",
 	"newgen_client.hud.key.menu": "Chuột phải: cài đặt, đặt lại, neo, khóa, ẩn",
 	"newgen_client.setting.accent_colour_title": "Màu nhấn (tiêu đề)",
 	"newgen_client.setting.anvil_uses": "Số lần dùng đe",

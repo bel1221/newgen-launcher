@@ -260,7 +260,6 @@
 	"newgen_client.hud.key.group": "Ctrl + G: group; Ctrl + Shift + G: ungroup",
 	"newgen_client.hud.key.lock": "L: lock or unlock",
 	"newgen_client.hud.key.all": "Ctrl + A: select all",
-	"newgen_client.hud.key.grid": "G: grid",
 	"newgen_client.hud.key.menu": "Right click: settings, reset, anchor, lock, hide",
 	"newgen_client.choice.hold": "Hold",
 	"newgen_client.choice.toggle": "Toggle",

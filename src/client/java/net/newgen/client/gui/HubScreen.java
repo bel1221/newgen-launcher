@@ -96,14 +96,13 @@ public class HubScreen extends Screen {
 	// ===================================================================================================================
 	// HUD editor (Wave 1A step 2). Everything below works on the HUD elements drawn on this screen.
 	//   click: select (a group selects together); shift-click: add/remove; drag on empty space: box select
-	//   drag: move the selection, snapping to screen edges/centre, other elements and the grid (Alt: no snapping),
+	//   drag: move the selection, snapping to screen edges/centre, other elements (Alt: no snapping),
 	//         Shift locks the axis; drag the corner handle: resize; wheel or +/-: scale
 	//   arrows: nudge 1 (Shift: 10); Ctrl+Z / Ctrl+Y: undo / redo; Ctrl+C / Ctrl+V: copy / paste style;
-	//   Ctrl+G / Ctrl+Shift+G: group / ungroup; L: lock; Ctrl+A: select all; G: grid; ?: shortcuts; right click: menu
+	//   Ctrl+G / Ctrl+Shift+G: group / ungroup; L: lock; Ctrl+A: select all; ?: shortcuts; right click: menu
 	// ===================================================================================================================
 
-	private static final int SNAP = 4, GRID = 10, HANDLE = 5;
-	private static boolean grid;
+	private static final int SNAP = 4, HANDLE = 5;
 	private final java.util.LinkedHashSet<HudMod> selection = new java.util.LinkedHashSet<>();
 	private final java.util.Map<HudMod, int[]> dragStart = new java.util.HashMap<>();
 	private double downX, downY;
@@ -214,10 +213,6 @@ public class HubScreen extends Screen {
 				xs.addAll(List.of(o.left, o.left + o.width / 2, o.left + o.width));
 				ys.addAll(List.of(o.top, o.top + o.height / 2, o.top + o.height));
 			}
-			if (grid) {
-				for (int g = 0; g <= width; g += GRID) xs.add(g);
-				for (int g = 0; g <= height; g += GRID) ys.add(g);
-			}
 			int[] b = box(dx, dy);
 			if (!shift || dx != 0) dx += snap(new int[]{b[0], (b[0] + b[2]) / 2, b[2]}, xs, 0);
 			if (!shift || dy != 0) dy += snap(new int[]{b[1], (b[1] + b[3]) / 2, b[3]}, ys, 1);
@@ -233,10 +228,6 @@ public class HubScreen extends Screen {
 	@Override
 	public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
 		// The elements, drawn here so they stay above this screen's shade.
-		if (grid) {
-			for (int x = 0; x < width; x += GRID) g.fill(x, 0, x + 1, height, 0x14FFFFFF);
-			for (int y = 0; y < height; y += GRID) g.fill(0, y, width, y + 1, 0x14FFFFFF);
-		}
 		HudMod hot = moving ? null : at(mouseX, mouseY);
 		for (HudMod hud : huds()) {
 			hud.render(g, minecraft);
@@ -274,15 +265,13 @@ public class HubScreen extends Screen {
 
 	private static final String[] ALIGN = {"left", "centre", "right", "top", "middle", "bottom"};
 
-	/** Bottom-left: [+ add HUD] [grid] [?]; with 2+ selected, the align buttons beside them. */
+	/** Bottom-left: [+ add HUD] [?]; with 2+ selected, the align buttons beside them. */
 	private void toolbar(GuiGraphics g, int mouseX, int mouseY) {
 		int y = height - 22, x = 6;
 		String add = Ui.tr("hud.add");
 		int aw = Ui.width(add, Ui.CAPS) + 26;
 		Ui.button(g, x, y, aw, 16, add, Ui.I_GRID, Ui.inside(mouseX, mouseY, x, y, aw, 16) ? 1f : 0f, showAdd ? Ui.SELECTED : Ui.DARK, Ui.CAPS);
 		x += aw + 4;
-		Ui.button(g, x, y, 16, 16, "", Ui.I_LAYOUT, Ui.inside(mouseX, mouseY, x, y, 16, 16) ? 1f : 0f, grid ? Ui.SELECTED : Ui.DARK, Ui.CAPS);
-		x += 20;
 		Ui.button(g, x, y, 16, 16, "?", Ui.inside(mouseX, mouseY, x, y, 16, 16), showShortcuts ? Ui.SELECTED : Ui.DARK, Ui.CAPS);
 		x += 24;
 		if (selection.size() >= 2) {
@@ -303,11 +292,6 @@ public class HubScreen extends Screen {
 			return true;
 		}
 		x += aw + 4;
-		if (Ui.inside(mx, my, x, y, 16, 16)) {
-			grid = !grid;
-			return true;
-		}
-		x += 20;
 		if (Ui.inside(mx, my, x, y, 16, 16)) {
 			showShortcuts = !showShortcuts;
 			return true;
@@ -439,7 +423,7 @@ public class HubScreen extends Screen {
 		return Ui.inside(mx, my, x, y, w, 26 + Math.max(1, n) * 16);
 	}
 
-	private static final String[] KEYS = {"click", "shift_click", "box", "drag", "alt", "corner", "wheel", "arrows", "undo", "copy", "group", "lock", "all", "grid", "menu"};
+	private static final String[] KEYS = {"click", "shift_click", "box", "drag", "alt", "corner", "wheel", "arrows", "undo", "copy", "group", "lock", "all", "menu"};
 
 	private void shortcuts(GuiGraphics g) {
 		int w = 230, h = 26 + KEYS.length * 11, x = width - w - 6, y = Math.max(4, height - h - 30);
@@ -606,10 +590,6 @@ public class HubScreen extends Screen {
 			String id = shift ? "" : Long.toString(System.nanoTime(), 36);
 			for (HudMod h : selection) h.group = id;
 			Mods.save();
-			return true;
-		}
-		if (!ctrl && key == org.lwjgl.glfw.GLFW.GLFW_KEY_G) {
-			grid = !grid;
 			return true;
 		}
 		if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_L && !selection.isEmpty()) {
