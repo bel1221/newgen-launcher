@@ -30,6 +30,8 @@
 		"MinecraftMixin",
 		"NameTagFeatureRendererMixin",
 		"NameTagStorageMixin",
+		"TextDisplayRenderStateMixin",
+		"TextDisplayRendererMixin",
 		"OverlayTextureAccessor",
 		"ParticleEngineMixin",
 		"ScreenEffectRendererMixin",

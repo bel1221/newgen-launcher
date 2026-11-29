@@ -18,9 +18,16 @@ public class NametagMod extends Mod {
 	public final Setting.Bool rounded = bool("rounded", "Rounded corners", false);
 	public final Setting.Bool inventory = bool("inventory", "Show own name tag in inventory", false);
 	public final Setting.Bool hideF1 = bool("hide_f1", "Hide name tags while the HUD is hidden (F1)", false);
+	// Servers such as newgenmc.net draw names with text displays riding the player (vanilla hides a ridden player's tag).
+	public final Setting.Bool serverTags = bool("server_tags", "Also style server name tags", true);
 
 	private NametagMod() {
-		super("nametag", "Nametag", "Own name tag in third person and name tag background opacity");
+		super("nametag", "Nametag", "Name tag style (also on server-drawn name tags) and your own name tag in third person");
+	}
+
+	/** True when this text display (owned by a player, see AttachedTags) gets the Nametag style. */
+	public boolean styles(net.minecraft.world.entity.player.Player owner) {
+		return enabled && serverTags.value && owner != null;
 	}
 
 	/** True when name tags must not be drawn at all right now. */
