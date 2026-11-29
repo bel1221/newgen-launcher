@@ -55,10 +55,15 @@ public final class ChatScreenshot {
 					out.writeToFile(file);
 				}
 				// The picture goes to the clipboard; where that fails (not Windows), its path, as before.
-				ImageClipboard.copy(file, ok -> mc.execute(() -> {
+				// A copy already running (one at a time): just the path, as before.
+				boolean started = ImageClipboard.copy(file, ok -> mc.execute(() -> {
 					if (!ok) mc.keyboardHandler.setClipboard(file.getAbsolutePath());
 					mc.gui.setOverlayMessage(Component.translatable(ok ? "newgen_client.chat.shot.saved_image" : "newgen_client.chat.shot.saved", file.getName()), false);
 				}));
+				if (!started) mc.execute(() -> {
+					mc.keyboardHandler.setClipboard(file.getAbsolutePath());
+					mc.gui.setOverlayMessage(Component.translatable("newgen_client.chat.shot.saved", file.getName()), false);
+				});
 			} catch (Exception e) {
 				mc.execute(() -> mc.gui.setOverlayMessage(Component.translatable("newgen_client.chat.shot.failed"), false));
 			}

@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 /**
@@ -29,19 +30,50 @@ public final class ImageClipboard {
 		return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows");
 	}
 
-	/** Copies the image in file to the clipboard in the background; done gets true on success (on that thread). */
-	public static void copy(File file, Consumer<Boolean> done) {
-		Thread t = new Thread(() -> done.accept(copyNow(file)), "newgen-image-clipboard");
+	/** One copy at a time: repeated clicks (or a server's chat line) never pile up PowerShell processes. */
+	private static final AtomicBoolean BUSY = new AtomicBoolean();
+
+	/** Whether a copy is running now. */
+	public static boolean busy() {
+		return BUSY.get();
+	}
+
+	/**
+	 * Copies the image in file to the clipboard in the background; done gets true on success (on that thread).
+	 * Returns false, and does nothing, while another copy is still running.
+	 */
+	public static boolean copy(File file, Consumer<Boolean> done) {
+		if (!BUSY.compareAndSet(false, true)) return false;
+		Thread t = new Thread(() -> {
+			boolean ok;
+			try {
+				ok = copyNow(file);
+			} finally {
+				BUSY.set(false);
+			}
+			done.accept(ok);
+		}, "newgen-image-clipboard");
 		t.setDaemon(true);
 		t.start();
+		return true;
+	}
+
+	/** Windows PowerShell by absolute path (never a powershell.exe found in the game's folder), or null if missing. */
+	static File powershell() {
+		String root = System.getenv("SystemRoot");
+		if (root == null || root.isBlank()) root = "C:\\Windows";
+		File exe = new File(root, "System32\\WindowsPowerShell\\v1.0\\powershell.exe");
+		return exe.isFile() ? exe : null;
 	}
 
 	/** The blocking copy; true when PowerShell reported success. */
 	static boolean copyNow(File file) {
 		if (!supported() || file == null || !file.isFile()) return false;
+		File exe = powershell();
+		if (exe == null) return false;
 		try {
 			String encoded = Base64.getEncoder().encodeToString(SCRIPT.getBytes(StandardCharsets.UTF_16LE));
-			ProcessBuilder pb = new ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-STA",
+			ProcessBuilder pb = new ProcessBuilder(exe.getAbsolutePath(), "-NoProfile", "-NonInteractive", "-STA",
 					"-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-EncodedCommand", encoded);
 			pb.environment().put("NEWGEN_IMAGE", file.getAbsolutePath());
 			pb.redirectErrorStream(true);

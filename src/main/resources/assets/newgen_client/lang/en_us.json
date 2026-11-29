@@ -687,5 +687,7 @@
 	"newgen_client.setting.copy_image_automatically": "Copy image automatically",
 	"newgen_client.setting.blur_behind_inventories_and_chests": "Blur behind inventories and chests",
 	"newgen_client.setting.show_only_with_f3_b": "Show only with F3+B",
-	"newgen_client.setting.colour_armour_too": "Colour armour too"
+	"newgen_client.setting.colour_armour_too": "Colour armour too",
+	"newgen_client.setting.background_opacity": "Background opacity",
+	"newgen_client.setting.text_shadow": "Text shadow"
 }
