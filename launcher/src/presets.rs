@@ -202,10 +202,47 @@ pub fn polydium_to(game_dir: &Path) -> Vec<String> {
     notes
 }
 
-/// Both steps for the real game folder.
+const OUR_MODS_KEY: &str = "key_key.newgen_client.open_mods";
+
+/// Gives our Mods menu its Right Shift back, once: OneConfig's keybind-conflict handling can
+/// unbind ours while its own menu key sits on Right Shift. Only when our key is unbound
+/// (`key.keyboard.unknown`), OneConfig's menu key is unbound now (so nothing competes for
+/// Right Shift), and we haven't done this before. A key the player picked is never changed.
+pub fn restore_mods_key(game_dir: &Path) -> Option<String> {
+    let config = game_dir.join("config");
+    let id = format!("options.txt#{OUR_MODS_KEY}");
+    let mut handled = read_marker(&config);
+    if handled.contains(&id) {
+        return None;
+    }
+    let oneconfig_unbound = std::fs::read_to_string(config.join("oneconfig.json"))
+        .ok()
+        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+        .is_some_and(|v| v.get("oneConfigKeybind").and_then(|k| k.get("keyCodes")) == Some(&json!([])));
+    let options = game_dir.join("options.txt");
+    let text = std::fs::read_to_string(&options).ok()?;
+    let unbound_line = format!("{OUR_MODS_KEY}:key.keyboard.unknown");
+    if !oneconfig_unbound || !text.lines().any(|l| l.trim_end() == unbound_line) {
+        return None;
+    }
+    let fixed: String = text
+        .split_inclusive('\n')
+        .map(|l| if l.trim_end() == unbound_line { l.replacen("key.keyboard.unknown", "key.keyboard.right.shift", 1) } else { l.to_string() })
+        .collect();
+    if let Err(err) = write_atomic(&options, fixed.as_bytes()) {
+        return Some(format!("options.txt: could not restore the Mods key ({err})"));
+    }
+    handled.insert(id);
+    let marker = json!({ "about": "Settings the Newgen Launcher set once; it never changes them again.", "handled": handled });
+    let _ = write_atomic(&config.join(MARKER), &render(&marker, false));
+    Some("options.txt: Mods menu key set back to Right Shift".into())
+}
+
+/// All steps for the real game folder.
 pub fn apply(game_dir: &Path) {
     let mut notes = apply_to(&game_dir.join("config"), &presets());
     notes.extend(polydium_to(game_dir));
+    notes.extend(restore_mods_key(game_dir));
     for note in notes {
         tracing::info!("presets: {note}");
     }
@@ -291,6 +328,36 @@ mod tests {
         apply_to(&dir, &presets());
         assert_eq!(read(&dir.join("oneconfig.json"))["oneConfigKeybind"], unbound());
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn our_mods_key_comes_back_once_and_only_after_oneconfig_lets_go() {
+        let game = tmp("modskey");
+        let options = game.join("options.txt");
+        fs::write(&options, "fov:0.5\nkey_key.newgen_client.open_mods:key.keyboard.unknown\nlang:en_us\n").unwrap();
+        // OneConfig still holds Right Shift: leave ours alone
+        fs::create_dir_all(game.join("config")).unwrap();
+        fs::write(game.join("config").join("oneconfig.json"), serde_json::to_string(&json!({"oneConfigKeybind": bind("right.shift", 0)})).unwrap()).unwrap();
+        assert!(restore_mods_key(&game).is_none());
+        // After the presets unbind OneConfig's key, ours is restored, other lines kept
+        apply_to(&game.join("config"), &presets());
+        assert!(restore_mods_key(&game).is_some());
+        assert_eq!(fs::read_to_string(&options).unwrap(), "fov:0.5\nkey_key.newgen_client.open_mods:key.keyboard.right.shift\nlang:en_us\n");
+        // Once only: a player who unbinds it again keeps that
+        fs::write(&options, "key_key.newgen_client.open_mods:key.keyboard.unknown\n").unwrap();
+        assert!(restore_mods_key(&game).is_none());
+        assert_eq!(fs::read_to_string(&options).unwrap(), "key_key.newgen_client.open_mods:key.keyboard.unknown\n");
+        fs::remove_dir_all(&game).unwrap();
+    }
+
+    #[test]
+    fn a_players_own_mods_key_is_never_changed() {
+        let game = tmp("modskey-own");
+        fs::write(game.join("options.txt"), "key_key.newgen_client.open_mods:key.keyboard.m\n").unwrap();
+        apply_to(&game.join("config"), &presets());
+        assert!(restore_mods_key(&game).is_none());
+        assert_eq!(fs::read_to_string(game.join("options.txt")).unwrap(), "key_key.newgen_client.open_mods:key.keyboard.m\n");
+        fs::remove_dir_all(&game).unwrap();
     }
 
     #[test]
