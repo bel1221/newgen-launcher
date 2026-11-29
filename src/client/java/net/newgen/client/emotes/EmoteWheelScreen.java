@@ -35,6 +35,7 @@ public class EmoteWheelScreen extends Screen {
 	/** The hovered emote's sound, played after 400 ms of hover at half volume; stopped when the hover leaves. */
 	private net.minecraft.client.resources.sounds.SoundInstance preview;
 	private boolean opened;
+	private net.minecraft.client.KeyMapping[] movement; // walk, jump, sneak, sprint: passed through while open
 	/**
 	 * Live previews: per filled slot a stand-in player (a RemotePlayer with your own profile, so your skin, never added
 	 * to the world) that loops the slot's emote on its own animation layer, so the real player is not touched. Ticked
@@ -60,6 +61,7 @@ public class EmoteWheelScreen extends Screen {
 			Ui.sound("open");
 			makeFigures();
 		}
+		passMovement(); // opening the screen released every key; keep walking without a one-tick stop
 	}
 
 	@Override
@@ -159,8 +161,33 @@ public class EmoteWheelScreen extends Screen {
 		}
 	}
 
+	/**
+	 * Movement keys keep working while the wheel is open. With a screen open the game stops feeding keys into the key
+	 * mappings (and opening one releases them all), but the player's movement still reads them every tick; so each tick
+	 * the walk, jump, sneak and sprint mappings are set from the physical keys. The mouse stays free (no camera turn).
+	 * Sneak and sprint in toggle mode are left alone: setting a toggle every tick would flip it. Sneaking still keeps an
+	 * emote from starting, as it always has (EmoteCancel); walking does not cancel emotes.
+	 */
+	private void passMovement() {
+		if (minecraft.player == null) return;
+		net.minecraft.client.Options o = minecraft.options;
+		if (movement == null) movement = new net.minecraft.client.KeyMapping[] {o.keyUp, o.keyDown, o.keyLeft, o.keyRight, o.keyJump, o.keyShift, o.keySprint};
+		long window = minecraft.getWindow().handle();
+		for (net.minecraft.client.KeyMapping k : movement) {
+			if (k == o.keyShift && o.toggleCrouch().get() || k == o.keySprint && o.toggleSprint().get()) continue;
+			com.mojang.blaze3d.platform.InputConstants.Key key = net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper.getBoundKeyOf(k);
+			boolean down = switch (key.getType()) {
+				case KEYSYM -> key.getValue() > 0 && com.mojang.blaze3d.platform.InputConstants.isKeyDown(minecraft.getWindow(), key.getValue());
+				case MOUSE -> org.lwjgl.glfw.GLFW.glfwGetMouseButton(window, key.getValue()) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
+				default -> false;
+			};
+			k.setDown(down);
+		}
+	}
+
 	@Override
 	public void tick() {
+		passMovement();
 		if (!mod.keyHeld(minecraft)) {
 			choose();
 			return;
@@ -254,7 +281,7 @@ public class EmoteWheelScreen extends Screen {
 			lastMouseX = Double.NaN; // the mouse takes over again only once it moves
 			return true;
 		}
-		if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || key == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER || key == org.lwjgl.glfw.GLFW.GLFW_KEY_SPACE) {
+		if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || key == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER) { // not Space: that is jump, which works while the wheel is open
 			choose();
 			return true;
 		}
