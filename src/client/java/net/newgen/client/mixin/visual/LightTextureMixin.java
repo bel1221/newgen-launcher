@@ -10,6 +10,7 @@ import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Slice;
 
@@ -22,10 +23,15 @@ public class LightTextureMixin {
 	@Shadow @Final private GpuTexture texture;
 	@Shadow private boolean updateLightTexture;
 
+	/** This instance's texture has been cleared white and no vanilla pass has run since. Per instance: a new
+	 * LightTexture (and so a new texture) starts false. */
+	@Unique private boolean newgen$cleared;
+
 	/**
-	 * The method starts with "if (!this.updateLightTexture) return;" (vanilla sets the flag every tick). In fullbright
-	 * that read clears the texture to white when an update is due and then reports false, so vanilla returns at once.
-	 * Nothing else writes the texture, so it stays white until fullbright is turned off. No allocation per frame.
+	 * The method starts with "if (!this.updateLightTexture) return;", and vanilla tick() sets that flag every tick
+	 * (20 times a second). In fullbright this read reports false so vanilla returns at once; the texture is cleared to
+	 * white only the first time (only the vanilla pass below, skipped while fullbright is on, otherwise writes it), so
+	 * later ticks do nothing. Turning fullbright off resets the flag and lets the vanilla pass redraw it. No allocation.
 	 */
 	@ModifyExpressionValue(method = "updateLightTexture",
 			at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/LightTexture;updateLightTexture:Z", opcode = Opcodes.GETFIELD, ordinal = 0),
@@ -33,10 +39,16 @@ public class LightTextureMixin {
 	private boolean newgen$fullbright(boolean due) {
 		LightingMod mod = LightingMod.I;
 		mod.syncShading(Minecraft.getInstance());
-		if (!mod.fullbright()) return due;
+		if (!mod.fullbright()) {
+			newgen$cleared = false;
+			return due;
+		}
 		if (due) {
 			updateLightTexture = false;
-			RenderSystem.getDevice().createCommandEncoder().clearColorTexture(texture, 0xFFFFFFFF);
+			if (!newgen$cleared) {
+				newgen$cleared = true;
+				RenderSystem.getDevice().createCommandEncoder().clearColorTexture(texture, 0xFFFFFFFF);
+			}
 		}
 		return false;
 	}
