@@ -317,21 +317,32 @@ public class ModsScreen extends Screen {
 	/** Called after every resource reload (F3+T, a pack change): translations may have changed in the same language. */
 	public static void clearLabels() {
 		LABELS.clear();
+		HAYSTACK.clear();
+		SETTING_HAYSTACK.clear();
+		labelsVersion++;
+	}
+
+	/** Bumped whenever the labels (and the search text folded from them) are dropped: cached lists rebuild. */
+	private static int labelsVersion;
+
+	/** Drops the cached labels when the game's language changed. */
+	private static void checkLanguage() {
+		String lang = net.minecraft.client.Minecraft.getInstance().getLanguageManager().getSelected();
+		if (!lang.equals(labelsLanguage)) {
+			clearLabels();
+			labelsLanguage = lang;
+		}
 	}
 
 	private static String translated(String key, String fallback) {
-		String lang = net.minecraft.client.Minecraft.getInstance().getLanguageManager().getSelected();
-		if (!lang.equals(labelsLanguage)) {
-			LABELS.clear();
-			labelsLanguage = lang;
-		}
+		checkLanguage();
 		return LABELS.computeIfAbsent(key + "0000" + fallback, k -> net.minecraft.client.resources.language.I18n.exists(key)
 				? net.minecraft.client.resources.language.I18n.get(key) : fallback);
 	}
 
 	/** An option's label in the game's language when the lang files have it (newgen_client.setting.<label>), else as written. */
 	private static String settingLabel(String name) {
-		String key = "newgen_client.setting." + name.toLowerCase().replaceAll("[^a-z0-9]+", "_").replaceAll("^_|_$", "");
+		String key = MenuLayout.settingKey(name); // made once per label (two regexes ran per row each frame)
 		return translated(key, name);
 	}
 
@@ -414,16 +425,105 @@ public class ModsScreen extends Screen {
 
 	/** The mods of the current category and state that match the search text. */
 	private List<Mod> shown() {
+		// Built again only when what it depends on changed: it folded (Unicode normalisation + regex) every mod's
+		// name and description and sorted (the custom order with a list search per comparison) on every frame.
+		checkLanguage();
+		String lang = labelsLanguage;
+		boolean same = shownList != null && shownTab == tab && shownState == state && shownSort == sort
+				&& search.equals(shownSearch) && java.util.Objects.equals(lang, shownLang) && shownLabels == labelsVersion
+				&& shownFlags == modsFlags();
+		int sortStamp = sort == 1 ? Mods.changedAt.hashCode() : sort == 2 ? Mods.order.hashCode() : 0;
+		if (same && sortStamp == shownSortStamp) return shownList;
 		List<Mod> list = new ArrayList<>();
 		String query = Ui.fold(search);
 		for (Mod mod : Mods.ALL) {
 			if (isTheme(mod) || !inTab(mod, tab) || state == 1 && !mod.enabled || state == 2 && mod.enabled) continue;
-			if (Ui.fold(mod.name + " " + mod.description + " " + modName(mod) + " " + modDescription(mod)).contains(query)) list.add(mod);
+			if (haystack(mod).contains(query)) list.add(mod);
 		}
 		if (sort == 0) list.sort(java.util.Comparator.comparing(m -> modName(m).toLowerCase()));
 		else if (sort == 1) list.sort(java.util.Comparator.comparingLong(m -> -Mods.changedAt.getOrDefault(m.id, 0L)));
 		else list.sort(java.util.Comparator.comparingInt(Mods::orderOf));
-		return list;
+		shownList = java.util.Collections.unmodifiableList(list);
+		shownTab = tab;
+		shownState = state;
+		shownSort = sort;
+		shownSearch = search;
+		shownLang = lang;
+		shownLabels = labelsVersion;
+		shownSortStamp = sortStamp;
+		shownFlags = modsFlags();
+		return shownList;
+	}
+
+	private List<Mod> shownList;
+	private int shownTab, shownState, shownSort, shownSortStamp, shownLabels, shownFlags;
+	private String shownSearch, shownLang;
+
+	/** Each mod's on, favourite and hidden state, as last seen; flagsVersion goes up when any of them changed. */
+	private byte[] modFlags = new byte[0];
+	private int flagsVersion;
+
+	/** The version of the mods' on / favourite / hidden state: cached lists and counts rebuild when it moves. */
+	private int modsFlags() {
+		int n = Mods.ALL.size();
+		if (modFlags.length != n) {
+			modFlags = new byte[n];
+			java.util.Arrays.fill(modFlags, (byte) -1);
+		}
+		for (int i = 0; i < n; i++) {
+			Mod mod = Mods.ALL.get(i);
+			byte f = (byte) ((mod.enabled ? 1 : 0) | (Mods.favourites.contains(mod.id) ? 2 : 0) | (Mods.hidden.contains(mod.id) ? 4 : 0));
+			if (modFlags[i] != f) {
+				modFlags[i] = f;
+				flagsVersion++;
+			}
+		}
+		return flagsVersion;
+	}
+
+	/** The mods each sidebar tab holds, counted again only when a mod changed state. */
+	private final int[] tabCounts = new int[TABS.length];
+	private int countsFlags = -1;
+
+	private int[] tabCounts() {
+		int v = modsFlags();
+		if (v != countsFlags) {
+			countsFlags = v;
+			java.util.Arrays.fill(tabCounts, 0);
+			for (Mod mod : Mods.ALL) {
+				if (isTheme(mod)) continue;
+				for (int t = 0; t < TABS.length; t++) if (inTab(mod, t)) tabCounts[t]++;
+			}
+		}
+		return tabCounts;
+	}
+
+	/** Small counts as text, made once each (String.valueOf ran for every count drawn each frame). */
+	private static final String[] NUMBERS = new String[1000];
+
+	private static String number(int n) {
+		if (n < 0 || n >= NUMBERS.length) return String.valueOf(n);
+		String s = NUMBERS[n];
+		if (s == null) NUMBERS[n] = s = String.valueOf(n);
+		return s;
+	}
+
+	/** A mod's searchable text, folded once per language. */
+	private static final java.util.Map<Mod, String> HAYSTACK = new java.util.HashMap<>();
+
+	private static String haystack(Mod mod) {
+		String h = HAYSTACK.get(mod);
+		if (h == null) HAYSTACK.put(mod, h = Ui.fold(mod.name + " " + mod.description + " " + modName(mod) + " " + modDescription(mod)));
+		return h;
+	}
+
+	/** An option's searchable text, folded once per language. */
+	private static final java.util.Map<Setting, String> SETTING_HAYSTACK = new java.util.HashMap<>();
+
+	private static String haystack(Setting s) {
+		String h = SETTING_HAYSTACK.get(s);
+		if (h == null) SETTING_HAYSTACK.put(s, h = Ui.fold(s.name + " " + settingLabel(s.name)));
+		return h;
 	}
 
 	/** One option found by the search: which mod it belongs to. */
@@ -432,18 +532,30 @@ public class ModsScreen extends Screen {
 
 	/** Options of every mod (Theme too) whose label matches the search; shown under the cards. */
 	private List<Hit> hits() {
+		// Options never change while the game runs: the results depend only on the search text and the language.
+		checkLanguage();
+		if (hitsList != null && search.equals(hitsSearch) && hitsLabels == labelsVersion) return hitsList;
 		List<Hit> out = new ArrayList<>();
-		if (search.isBlank()) return out;
-		String query = Ui.fold(search);
-		for (Mod mod : Mods.ALL) {
-			for (Setting s : mod.settings) {
-				if (s instanceof Setting.Hidden) continue;
-				if (Ui.fold(s.name + " " + settingLabel(s.name)).contains(query)) out.add(new Hit(mod, s));
-				if (out.size() >= 60) return out;
+		if (!search.isBlank()) {
+			String query = Ui.fold(search);
+			search:
+			for (Mod mod : Mods.ALL) {
+				for (Setting s : mod.settings) {
+					if (s instanceof Setting.Hidden) continue;
+					if (haystack(s).contains(query)) out.add(new Hit(mod, s));
+					if (out.size() >= 60) break search;
+				}
 			}
 		}
-		return out;
+		hitsList = java.util.Collections.unmodifiableList(out);
+		hitsSearch = search;
+		hitsLabels = labelsVersion;
+		return hitsList;
 	}
+
+	private List<Hit> hitsList;
+	private String hitsSearch;
+	private int hitsLabels;
 
 	/** Top of the option results: under the last row of cards. */
 	private int hitsTop(int cards) {
@@ -492,10 +604,50 @@ public class ModsScreen extends Screen {
 	}
 
 	/**
+	 * The cells of the page shown, laid out again only when the page, its scroll, the panel, a fold, the language or
+	 * an order row changed (it measured every label and chip, and was built up to twice, every frame).
+	 */
+	private List<Cell> cells() {
+		checkLanguage();
+		int orders = 0;
+		for (Setting s : selected.settings) if (s instanceof Setting.Order o) orders = orders * 31 + o.items.hashCode();
+		boolean preview = hudPreview() != null;
+		if (cellsList == null || cellsMod != selected || cellsScroll != rowScroll || cellsLeft != contentX() || cellsRight != contentRight()
+				|| cellsTop != viewTop() || cellsTight != tight || cellsPreview != preview || cellsFolds != foldsVersion
+				|| cellsLabels != labelsVersion || cellsOrders != orders || cellsW != width || cellsH != height) {
+			cellsList = java.util.Collections.unmodifiableList(buildCells());
+			cellsHeight = rowsHeight;
+			cellsRows = null;
+			cellsMod = selected;
+			cellsScroll = rowScroll;
+			cellsLeft = contentX();
+			cellsRight = contentRight();
+			cellsTop = viewTop();
+			cellsTight = tight;
+			cellsPreview = preview;
+			cellsFolds = foldsVersion;
+			cellsLabels = labelsVersion;
+			cellsOrders = orders;
+			cellsW = width;
+			cellsH = height;
+		}
+		rowsHeight = cellsHeight;
+		return cellsList;
+	}
+
+	private List<Cell> cellsList;
+	private List<Setting> cellsRows;
+	private Mod cellsMod;
+	private int cellsScroll, cellsLeft, cellsRight, cellsTop, cellsFolds, cellsLabels, cellsOrders, cellsHeight, cellsW, cellsH;
+	private boolean cellsTight, cellsPreview;
+	/** Goes up whenever a fold opens or closes (OPEN_FOLDS changes only through toggle and unfold). */
+	private static int foldsVersion;
+
+	/**
 	 * Where every option of the selected mod goes. A mod with many options gets the sections General and Colour,
 	 * and two columns when the area is wide enough.
 	 */
-	private List<Cell> cells() {
+	private List<Cell> buildCells() {
 		List<Cell> out = new ArrayList<>();
 		int left = contentX(), full = contentRight() - left, top = viewTop() - rowScroll, y = top;
 		if (themeView()) y += PREVIEW_H; // the palette cards come first
@@ -645,6 +797,7 @@ public class ModsScreen extends Screen {
 	private void toggle(Setting.Action fold) {
 		String k = selected.id + "#" + fold.id;
 		if (!OPEN_FOLDS.remove(k)) OPEN_FOLDS.add(k);
+		foldsVersion++;
 		Ui.sound("press");
 	}
 
@@ -674,6 +827,7 @@ public class ModsScreen extends Screen {
 		if (g == STYLE || g == MORE_STYLE) OPEN_FOLDS.add(selected.id + "#" + foldStyle.id);
 		if (g == MORE_STYLE) OPEN_FOLDS.add(selected.id + "#" + foldMore.id);
 		if (g == SECTION && !s.id.equals(s.section)) OPEN_FOLDS.add(selected.id + "#" + sectionFold(s.section).id);
+		foldsVersion++;
 	}
 
 	/** A fold's arrow: right when closed, down when open (5 units, drawn with fills: no glyph needed). */
@@ -735,6 +889,7 @@ public class ModsScreen extends Screen {
 		int sx = px + pad;
 		if (!themeView()) {
 		Ui.round(g, sx, barY() - 2, SIDE_W, py + ph - pad - (barY() - 2), Ui.R_MD, Ui.CARD);
+		int[] counts = tabCounts(); // counted again only when a mod changes state (it was one pass per tab each frame)
 		for (int t = 0; t < TABS.length; t++) {
 			int y = sideRowY(t);
 			boolean on = selected == null && t == tab, over = Ui.inside(mouseX, mouseY, sx + 2, y, SIDE_W - 4, sideRow());
@@ -742,9 +897,7 @@ public class ModsScreen extends Screen {
 			if (on) Ui.round(g, sx + 2, y + 4, 2, sideRow() - 8, 1, Ui.ACCENT); // the accent as a small mark
 			Ui.glyph(g, TAB_ICONS[t], sx + 7, y + (sideRow() - 8) / 2, 8, on ? Ui.TEXT : Ui.DIM);
 			Ui.text(g, Ui.tr("tab." + TABS[t].toLowerCase()), sx + 20, y + (sideRow() - 6) / 2, on ? Ui.TEXT : Ui.SOFT, Ui.CAPS);
-			int count = 0;
-			for (Mod mod : Mods.ALL) if (!isTheme(mod) && inTab(mod, t)) count++;
-			String n = String.valueOf(count);
+			String n = number(counts[t]);
 			Ui.text(g, n, sx + SIDE_W - 7 - Ui.width(n, Ui.UI), y + (sideRow() - 6) / 2, Ui.DIM, Ui.UI);
 		}
 		// All on / All off for the tab shown (asks first, then offers Undo).
@@ -853,7 +1006,7 @@ public class ModsScreen extends Screen {
 
 			List<Cell> cells = cells();
 			content = rowsHeight;
-			List<Setting> focusRows = rowsOf(cells); // once a frame (it was rebuilt for every row drawn)
+			List<Setting> focusRows = rows(); // once per layout (it was rebuilt every frame)
 			rowGoal = limit(rowGoal, content);
 			int next = limit(Overlay.approach(rowScroll, rowGoal), content);
 			if (rowScroll != next) {
@@ -880,7 +1033,7 @@ public class ModsScreen extends Screen {
 					tx += 9;
 					Ui.text(g, cell.heading, tx, cell.y + 4, sub ? Ui.SOFT : Ui.TEXT, Ui.CAPS);
 					tx += Ui.width(cell.heading, Ui.CAPS) + 6;
-					String n = String.valueOf(cell.count);
+					String n = number(cell.count);
 					Ui.text(g, n, tx, cell.y + 4, Ui.DIM, Ui.UI);
 					g.fill(tx + Ui.width(n, Ui.UI) + 6, cell.y + 7, cell.x + cell.w, cell.y + 8, FAINT);
 					if (over) tip = Ui.tr(open ? "section.fold.hide" : "section.fold.show");
@@ -2030,7 +2183,9 @@ public class ModsScreen extends Screen {
 
 	/** The options a keyboard can reach, in screen order. */
 	private List<Setting> rows() {
-		return rowsOf(cells());
+		List<Cell> c = cells();
+		if (cellsRows == null) cellsRows = java.util.Collections.unmodifiableList(rowsOf(c)); // once per layout
+		return cellsRows;
 	}
 
 	private static List<Setting> rowsOf(List<Cell> cells) {

@@ -138,11 +138,25 @@ public class KeybindsScreen extends Screen {
 		return out;
 	}
 
+	/** Keys bound to two or more actions: one pass with a count per key (it compared every pair, seven times a frame). */
 	private int clashCount() {
+		codeCounts.clear();
+		for (Bind b : binds) {
+			int code = b.code();
+			if (code != -1) codeCounts.merge(code, 1, Integer::sum);
+		}
 		int n = 0;
-		for (Bind b : binds) if (!clashes(b).isEmpty()) n++;
+		for (Bind b : binds) {
+			int code = b.code();
+			if (code != -1 && codeCounts.get(code) > 1) n++;
+		}
+		clashesNow = n;
 		return n;
 	}
+
+	private final java.util.Map<Integer, Integer> codeCounts = new java.util.HashMap<>();
+	/** The clash count of this frame (render works it out once; the header layout reads it). */
+	private int clashesNow = -1;
 
 	// ---- layout ----
 
@@ -163,7 +177,7 @@ public class KeybindsScreen extends Screen {
 	}
 
 	private int clashW() {
-		return Ui.width(Ui.trf("keys.clashes", clashCount()), Ui.CAPS) + 16;
+		return Ui.width(Ui.trf("keys.clashes", clashesNow >= 0 ? clashesNow : clashCount()), Ui.CAPS) + 16;
 	}
 
 	private int clashX() {

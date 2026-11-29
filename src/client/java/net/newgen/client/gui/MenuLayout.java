@@ -100,4 +100,35 @@ final class MenuLayout {
 		for (int[] c : chips) dy = Math.max(dy, c[1]);
 		return dy < firstDy ? rowH : dy + lineH;
 	}
+
+	/**
+	 * Text folded for search: accents dropped, "đ" read as "d", lower case, so "dong" finds "Đồng". It runs a Unicode
+	 * normalisation and a regex, so the menu keeps the folded text of every mod and option instead of folding them
+	 * again each frame.
+	 */
+	static String fold(String text) {
+		boolean ascii = true;
+		for (int i = 0; i < text.length() && ascii; i++) ascii = text.charAt(i) < 0x80;
+		// Plain ASCII has no accents to drop: the same result without the normalisation and the regex.
+		if (ascii) return text.toLowerCase(java.util.Locale.ROOT);
+		return java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "")
+				.replace('đ', 'd').replace('Đ', 'd').toLowerCase(java.util.Locale.ROOT);
+	}
+
+	/** Folded single characters below U+2000 (Latin, Vietnamese), made once each: search highlighting folds per character. */
+	private static final String[] FOLDED_CHARS = new String[0x2000];
+
+	static String foldChar(char c) {
+		if (c >= FOLDED_CHARS.length) return fold(String.valueOf(c));
+		String f = FOLDED_CHARS[c];
+		if (f == null) FOLDED_CHARS[c] = f = fold(String.valueOf(c));
+		return f;
+	}
+
+	private static final java.util.Map<String, String> SETTING_KEYS = new java.util.concurrent.ConcurrentHashMap<>();
+
+	/** The lang key of an option's label ("Text colour" -> newgen_client.setting.text_colour), made once per label. */
+	static String settingKey(String name) {
+		return SETTING_KEYS.computeIfAbsent(name, n -> "newgen_client.setting." + n.toLowerCase().replaceAll("[^a-z0-9]+", "_").replaceAll("^_|_$", ""));
+	}
 }

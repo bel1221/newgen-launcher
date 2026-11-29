@@ -91,8 +91,7 @@ public final class Ui {
 
 	/** Lower case without accents (đ as d), so "dong ho" finds "Đồng hồ"; the same folding as the Mods search. */
 	public static String fold(String text) {
-		return java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "")
-				.replace('đ', 'd').replace('Đ', 'd').toLowerCase(java.util.Locale.ROOT);
+		return MenuLayout.fold(text);
 	}
 
 	/**
@@ -106,7 +105,7 @@ public final class Ui {
 			StringBuilder folded = new StringBuilder();
 			int[] origin = new int[s.length() + 1];
 			for (int i = 0; i < s.length(); i++) {
-				String f = fold(String.valueOf(s.charAt(i)));
+				String f = MenuLayout.foldChar(s.charAt(i));
 				for (int k = 0; k < f.length(); k++) {
 					if (folded.length() < origin.length) origin[folded.length()] = i;
 					folded.append(f.charAt(k));
