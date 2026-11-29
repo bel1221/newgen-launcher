@@ -211,7 +211,7 @@ public class EmoteWheelScreen extends Screen {
 			EmoteLibrary.Emote emote = EmoteLibrary.get(mod.slot(i));
 			if (emote == null) continue;
 			try {
-				RemotePlayer figure = new RemotePlayer(minecraft.level, minecraft.player.getGameProfile());
+				RemotePlayer figure = EmoteLayerGate.preview(() -> new RemotePlayer(minecraft.level, minecraft.player.getGameProfile()));
 				PlayerAnimationController c = controller(figure);
 				if (c == null) continue;
 				c.triggerAnimation(emote.animation());

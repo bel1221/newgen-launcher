@@ -65,9 +65,11 @@ public class EmotesMod extends Mod {
 		settings.add(wheel);
 		enabled = true;
 		EmoteLibrary.register();
-		// Every player model gets the layer; only the local player's is ever triggered.
+		// Only the local player and the wheel's preview figures get the layer (see EmoteLayerGate); for everyone else
+		// the factory returns null, which PAL skips, so other players carry no emote controller at all.
 		PlayerAnimationFactory.ANIMATION_DATA_FACTORY.registerFactory(LAYER, 1000,
-				avatar -> new PlayerAnimationController(avatar, (controller, data, setter) -> PlayState.CONTINUE));
+				avatar -> EmoteLayerGate.wants(avatar instanceof LocalPlayer)
+						? new PlayerAnimationController(avatar, (controller, data, setter) -> PlayState.CONTINUE) : null);
 	}
 
 	/** Volume for the wheel's sound preview: half the emote volume, 0 when emote sound is off. */
