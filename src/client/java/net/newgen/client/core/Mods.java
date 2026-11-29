@@ -58,7 +58,7 @@ public final class Mods {
 		List<HudMod> out = new ArrayList<>();
 		for (Mod mod : ALL) {
 			if (!mod.enabled) continue;
-			if (mod instanceof HudMod hud) out.add(hud);
+			if (mod instanceof HudMod hud && hud.visible()) out.add(hud);
 			if (mod.hud != null && mod.showHud.value) out.add(mod.hud);
 		}
 		return out;
@@ -235,6 +235,8 @@ public final class Mods {
 			readMeta(null);
 			return;
 		}
+		// Mods folded into another one: their entries move into the parent first, so nothing of them is lost.
+		Merged.migrate(root);
 		for (Mod mod : ALL) {
 			// A broken or missing entry only resets that one mod or value, never the whole file.
 			try {

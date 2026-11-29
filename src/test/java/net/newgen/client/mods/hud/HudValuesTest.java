@@ -72,6 +72,16 @@ class HudValuesTest {
 	}
 
 	@Test
+	void pingTagText() {
+		assertEquals("[42ms]", PingMod.tagText(42, "[42ms]"));
+		assertEquals("42ms", PingMod.tagText(42, "42ms"));
+		assertEquals("180", PingMod.tagText(180, "42"));
+		assertEquals(0x55FF55, PingMod.tagColour(20));
+		assertEquals(0xFFFF55, PingMod.tagColour(120));
+		assertEquals(0xFF5555, PingMod.tagColour(400));
+	}
+
+	@Test
 	void clockDateFormats() {
 		java.time.LocalDate d = java.time.LocalDate.of(2026, 3, 7);
 		assertEquals("07/03/2026", ClockMod.formatDate(d, "dd/MM/yyyy"));

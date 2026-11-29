@@ -33,7 +33,6 @@ public final class UtilityMods {
 		Mods.register(CATEGORY, new BetterF1Mod());
 		Mods.register(CATEGORY, new ConfirmQuitMod());
 		Mods.register(CATEGORY, new UhcOverlayMod());
-		Mods.register(CATEGORY, new PingNametagsMod());
 		Mods.register(CATEGORY, new KillSoundsMod());
 	}
 }

@@ -12,6 +12,11 @@ public abstract class Setting {
 	public final String name;
 	/** Rarely needed: the menu shows it in the page's folded Advanced section (see Mod.advanced). Not saved. */
 	public boolean advanced;
+	/**
+	 * A part of the mod that was once a mod of its own (see Mod.section): its switch (the Bool whose id is the
+	 * section) is a row of the page, and the options with the same section fold under it. Null = not in one. Not saved.
+	 */
+	public String section;
 
 	protected Setting(String id, String name) {
 		this.id = id;

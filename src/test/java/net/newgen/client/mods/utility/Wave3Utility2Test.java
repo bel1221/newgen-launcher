@@ -44,16 +44,6 @@ class Wave3Utility2Test {
 	}
 
 	@Test
-	void pingText() {
-		assertEquals("[42ms]", PingNametagsMod.text(42, "[42ms]"));
-		assertEquals("42ms", PingNametagsMod.text(42, "42ms"));
-		assertEquals("180", PingNametagsMod.text(180, "42"));
-		assertEquals(0x55FF55, PingNametagsMod.colour(20));
-		assertEquals(0xFFFF55, PingNametagsMod.colour(120));
-		assertEquals(0xFF5555, PingNametagsMod.colour(400));
-	}
-
-	@Test
 	void killWindow() {
 		assertTrue(KillSoundsMod.recent(1000, 5000, 10000));
 		assertTrue(KillSoundsMod.recent(1000, 11000, 10000));

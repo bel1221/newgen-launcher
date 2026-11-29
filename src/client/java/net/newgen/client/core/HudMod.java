@@ -105,6 +105,11 @@ public abstract class HudMod extends Mod {
 		return prefix.isEmpty() ? name : prefix + name.toLowerCase();
 	}
 
+	/** False hides the element (on screen and in the HUD editor) while its mod stays on for its other parts. */
+	public boolean visible() {
+		return true;
+	}
+
 	/** The colour of the panel behind the element. */
 	public int backgroundColor() {
 		return bgColor.value;

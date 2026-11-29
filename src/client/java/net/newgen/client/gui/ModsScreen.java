@@ -505,12 +505,15 @@ public class ModsScreen extends Screen {
 		// further fold. Folding is remembered per mod; nothing is removed and no setting id changes.
 		List<Setting> own = new ArrayList<>(), colours = new ArrayList<>(), advanced = new ArrayList<>(),
 				style = new ArrayList<>(), more = new ArrayList<>();
+		// Parts that were mods of their own (Setting.section): each its switch, then a fold with its options.
+		java.util.Map<String, List<Setting>> parts = new java.util.LinkedHashMap<>();
 		for (Setting s : selected.settings) {
 			if (s instanceof Setting.Hidden) continue;
 			switch (group(s)) {
 				case STYLE -> style.add(s);
 				case MORE_STYLE -> more.add(s);
 				case ADVANCED -> advanced.add(s);
+				case SECTION -> parts.computeIfAbsent(s.section, k -> new ArrayList<>()).add(s);
 				default -> (s instanceof Setting.Color ? colours : own).add(s);
 			}
 		}
@@ -526,6 +529,20 @@ public class ModsScreen extends Screen {
 		if (!colours.isEmpty()) y = heading(out, null, "section.colour", 0, left, y, full);
 		// The Colour section is one column: its rows carry a label, a swatch and a code, and need the width.
 		y = place(out, colours, left, y, full, 1);
+		for (var part : parts.entrySet()) {
+			List<Setting> inner = new ArrayList<>(part.getValue());
+			Setting toggle = null;
+			for (Setting s : inner) if (s.id.equals(part.getKey())) toggle = s;
+			if (toggle != null) {
+				inner.remove(toggle);
+				if (!out.isEmpty()) y += SECTION_GAP;
+				y = place(out, List.of(toggle), left, y, full, 1);
+			}
+			if (inner.isEmpty()) continue;
+			Setting.Action fold = sectionFold(part.getKey());
+			y = heading(out, fold, "section." + part.getKey(), inner.size(), left, y, full);
+			if (isOpen(fold)) y = place(out, inner, left, y, full, cols);
+		}
 		if (!advanced.isEmpty()) {
 			y = heading(out, foldAdvanced, "section.advanced", advanced.size(), left, y, full);
 			if (isOpen(foldAdvanced)) y = place(out, advanced, left, y, full, cols);
@@ -602,7 +619,7 @@ public class ModsScreen extends Screen {
 
 	// ---- the folds of an options page ----
 
-	private static final int OWN = 0, ADVANCED = 1, STYLE = 2, MORE_STYLE = 3;
+	private static final int OWN = 0, ADVANCED = 1, STYLE = 2, MORE_STYLE = 3, SECTION = 4;
 	/** Open folds, as "mod id#fold": kept for the session, so a page comes back as it was left. Folded by default. */
 	private static final java.util.Set<String> OPEN_FOLDS = new java.util.HashSet<>();
 	// The folds are rows like options (Tab / arrows reach them, Enter or a click opens them); they store nothing.
@@ -610,8 +627,15 @@ public class ModsScreen extends Screen {
 	private final Setting.Action foldStyle = new Setting.Action("style", "Style", "", () -> {});
 	private final Setting.Action foldMore = new Setting.Action("more_style", "More style", "", () -> {});
 
+	/** The fold of each section (Setting.section), made once per section id so focus and Enter find the same row. */
+	private final java.util.Map<String, Setting.Action> sectionFolds = new java.util.HashMap<>();
+
+	private Setting.Action sectionFold(String section) {
+		return sectionFolds.computeIfAbsent(section, id -> new Setting.Action("section_" + id, id, "", () -> {}));
+	}
+
 	private boolean isFold(Setting s) {
-		return s == foldAdvanced || s == foldStyle || s == foldMore;
+		return s == foldAdvanced || s == foldStyle || s == foldMore || (s instanceof Setting.Action a && sectionFolds.containsValue(a));
 	}
 
 	private boolean isOpen(Setting.Action fold) {
@@ -629,7 +653,7 @@ public class ModsScreen extends Screen {
 		// The mod's HUD elements: itself when it is one, and its indicator (no array: this runs for every row each frame).
 		int g = styleGroup(selected instanceof net.newgen.client.core.HudMod hm ? hm : null, s);
 		if (g < 0) g = styleGroup(selected.hud, s);
-		return g >= 0 ? g : s.advanced ? ADVANCED : OWN;
+		return g >= 0 ? g : s.section != null ? SECTION : s.advanced ? ADVANCED : OWN;
 	}
 
 	/** STYLE or MORE_STYLE when s is one of h's shared style options (or its Apply to all / Copy from), else -1. */
@@ -649,6 +673,7 @@ public class ModsScreen extends Screen {
 		if (g == ADVANCED) OPEN_FOLDS.add(selected.id + "#" + foldAdvanced.id);
 		if (g == STYLE || g == MORE_STYLE) OPEN_FOLDS.add(selected.id + "#" + foldStyle.id);
 		if (g == MORE_STYLE) OPEN_FOLDS.add(selected.id + "#" + foldMore.id);
+		if (g == SECTION && !s.id.equals(s.section)) OPEN_FOLDS.add(selected.id + "#" + sectionFold(s.section).id);
 	}
 
 	/** A fold's arrow: right when closed, down when open (5 units, drawn with fills: no glyph needed). */

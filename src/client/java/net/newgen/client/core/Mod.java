@@ -152,4 +152,12 @@ public class Mod {
 		s.advanced = true;
 		return s;
 	}
+
+	/**
+	 * Puts options in a section of the page: a switch (the Bool whose id is section) as a row, and a fold under it
+	 * with the other options. For a mod that was merged into this one (core.Merged); ids stay as they were.
+	 */
+	protected static void section(String section, Setting... options) {
+		for (Setting s : options) s.section = section;
+	}
 }
