@@ -53,13 +53,13 @@ public class ModsScreen extends Screen {
 	/** The one spacing scale of this menu: every gap, padding and margin is one of these. */
 	private static final int SP_XS = 4, SP_S = 8, SP_M = 12, SP_L = 16, SP_XL = 24;
 	/** Room above a section title that follows other rows. */
-	private static final int SECTION_GAP = SP_M;
-	private static final int TOAST_H = 32, PAD = 8, HEADER = 28, SIDE_W = 92, SIDE_ROW = 16, GAP = 6, HEAD_H = 14;
+	private static final int SECTION_GAP = SP_L;
+	private static final int TOAST_H = 32, SIDE_W = 92, SIDE_ROW = 18, GAP = SP_S, HEAD_H = 16;
 	/** An option row: a 22-unit slot (room between switches), its contents laid out in the middle 20 (ROW_IN). */
-	private static final int ROW_H = 22, ROW_IN = 20;
+	private static final int ROW_H = 24, ROW_IN = 20;
 	/** A card: icon and name (TOP_H), then the Options strip and the Enabled/Disabled strip (STRIP each). */
-	private static final int TOP_H = 38, STRIP = 14, CARD_H = 56, RESULT_H = 14;
-	private static final int PILL_W = 20, SWATCH = 10, HEX_W = 80, BUTTON_H = 14, COLUMN_GAP = 14;
+	private static final int TOP_H = 38, STRIP = 14, CARD_H = 56, RESULT_H = 16;
+	private static final int PILL_W = 20, SWATCH = 10, HEX_W = 80, BUTTON_H = 14, COLUMN_GAP = SP_XL;
 	/** FAINT is for dividing lines and the scroll track, STRIP_BG under a card's Options strip. */
 	private static final int FAINT = 0x18FFFFFF, STRIP_BG = 0x14000000;
 
@@ -68,6 +68,12 @@ public class ModsScreen extends Screen {
 
 	private final Screen parent;      // where Esc goes; null = back into the game
 	private int px, py, pw, ph;       // panel position and size
+	/**
+	 * Panel padding and header height: 12 and 32 on the spacing scale, 8 and 28 when the GUI has little room
+	 * (under 280 x 400 units: GUI scale 3-4 on 1280 x 720, 4 on 1920 x 1080), so the options area keeps its rows.
+	 */
+	private int pad = SP_M, header = 32;
+	private boolean tight;
 	private int columns;
 	private String search = "";
 	private int gridScroll, rowScroll; // pixels scrolled in each view
@@ -127,8 +133,11 @@ public class ModsScreen extends Screen {
 		// 20 units of margin at every scale; the top stays below the 32 high toast column (tutorial hints) so the close
 		// button is never under a toast.
 		// Never below a usable minimum: on a tiny window or a huge GUI scale the panel overflows rather than turning negative.
-		pw = Math.max(240, Math.min(500, width - 40));
-		ph = Math.max(120, Math.min(310, height - TOAST_H - 12));
+		tight = height < 280 || width < 400;
+		pad = tight ? SP_S : SP_M;
+		header = tight ? 28 : 32;
+		pw = Math.max(240, Math.min(560, width - 40));
+		ph = Math.max(120, Math.min(340, height - TOAST_H - 12));
 		px = (width - pw) / 2;
 		py = Math.max(TOAST_H + 4, (height - ph) / 2);
 		columns = Math.max(1, (contentRight() - contentX() + GAP) / (96 + GAP));
@@ -137,12 +146,12 @@ public class ModsScreen extends Screen {
 	// ---- layout helpers ----
 
 	private int right() {
-		return px + pw - PAD;
+		return px + pw - pad;
 	}
 
 	/** Left edge of the grid / options area: right of the category column, or the full panel on the Theme tab. */
 	private int contentX() {
-		return themeView() ? px + PAD : px + PAD + SIDE_W + PAD;
+		return themeView() ? px + pad : px + pad + SIDE_W + pad;
 	}
 
 	/** The Theme card lives on its own header tab, not in the grid: it is always on and only has settings. */
@@ -161,28 +170,29 @@ public class ModsScreen extends Screen {
 
 	/** Right edge of the scrolling content; leaves room for the scroll bar. */
 	private int contentRight() {
-		return right() - 7;
+		return right() - SP_S; // room for the scroll bar (3 wide at the right edge)
 	}
 
 	private int headY() {
-		return py + (HEADER - BUTTON_H) / 2;
+		return py + (header - BUTTON_H) / 2;
 	}
 
 	/** Top of the row under the header: the chips and search, or the back button, name and switch. */
 	private int barY() {
-		return py + HEADER + PAD;
+		return py + header + pad;
 	}
 
 	private int viewTop() {
-		return barY() + BUTTON_H + (selected == null ? GAP : 18);
+		// Grid: one gap under the chips. Options: the description line (at +5, 7 high) and a gap under it.
+		return barY() + BUTTON_H + (selected == null ? SP_M : tight ? 18 : SP_XL);
 	}
 
 	private int footY() {
-		return py + ph - PAD - BUTTON_H;
+		return py + ph - pad - BUTTON_H;
 	}
 
 	private int viewBottom() {
-		return selected == null ? py + ph - PAD : footY() - 4;
+		return selected == null ? py + ph - pad : footY() - (tight ? SP_XS : SP_S);
 	}
 
 	private boolean inView(double my) {
@@ -203,17 +213,22 @@ public class ModsScreen extends Screen {
 
 	/** Sidebar rows: 16 high, squeezed (down to 11) when a small window leaves less room above All on / All off. */
 	private int sideRow() {
-		return Math.max(11, Math.min(SIDE_ROW, (bulkTop() - 4 - barY()) / TABS.length - 2));
+		return Math.max(11, Math.min(SIDE_ROW, (bulkTop() - SP_S - barY()) / TABS.length - sideGap()));
 	}
 
 	/** The "NewGen" word after the mark: dropped when the header is too narrow for it and every tab (big GUI scale). */
 	private boolean wordmark() {
 		int tabs = tabW(Ui.tr("mods"), false) + 4 + tabW(optionsLabel(), true) + 4 + tabW(Ui.tr("theme"), true);
-		return px + PAD + 18 + Ui.width("NewGen", Ui.TITLE) + 14 + tabs < profilesX() - 4;
+		return px + pad + 18 + Ui.width("NewGen", Ui.TITLE) + 14 + tabs < profilesX() - 4;
+	}
+
+	/** Between two sidebar rows: 4, or 2 when the GUI has little room. */
+	private int sideGap() {
+		return tight ? 2 : SP_XS;
 	}
 
 	private int sideRowY(int i) {
-		return barY() + i * (sideRow() + 2);
+		return barY() + i * (sideRow() + sideGap());
 	}
 
 	private int stateW(int i) {
@@ -222,7 +237,7 @@ public class ModsScreen extends Screen {
 
 	private int stateX(int i) {
 		int x = contentX();
-		for (int k = 0; k < i; k++) x += stateW(k) + 4;
+		for (int k = 0; k < i; k++) x += stateW(k) + SP_XS;
 		return x;
 	}
 
@@ -231,16 +246,16 @@ public class ModsScreen extends Screen {
 	}
 
 	private int sortX() {
-		return stateX(STATES.length) + 2;
+		return stateX(STATES.length) + SP_XS;
 	}
 
 	private int searchX() {
-		return sortX() + sortW() + 4;
+		return sortX() + sortW() + SP_S;
 	}
 
 	/** The sidebar's foot: Edit HUD layout (in a world), and above it All on / All off for the current tab. */
 	private int editY() {
-		return py + ph - PAD - 4 - BUTTON_H;
+		return py + ph - pad - SP_XS - BUTTON_H;
 	}
 
 	private int bulkY() {
@@ -254,7 +269,7 @@ public class ModsScreen extends Screen {
 
 	/** {x, y, w} of All on (i = 0) and All off (i = 1). */
 	private int[] bulkRect(int i) {
-		int sx = px + PAD;
+		int sx = px + pad;
 		if (bulkStacked()) return new int[]{sx + 4, bulkY() - (1 - i) * (BUTTON_H + 4), SIDE_W - 8};
 		int w = (SIDE_W - 12) / 2;
 		return new int[]{sx + 4 + i * (w + 4), bulkY(), w};
@@ -321,7 +336,7 @@ public class ModsScreen extends Screen {
 
 	/** The header tabs after the name: Mods (this screen), Options (the game's own options), Theme (our look and sounds). */
 	private int tabX(int i) {
-		int x = px + PAD + 18 + (wordmark() ? Ui.width("NewGen", Ui.TITLE) + 14 : 4);
+		int x = px + pad + 18 + (wordmark() ? Ui.width("NewGen", Ui.TITLE) + 14 : 4);
 		if (i >= 1) x += tabW(Ui.tr("mods"), false) + 4;
 		if (i >= 2) x += tabW(optionsLabel(), true) + 4;
 		return x;
@@ -516,7 +531,7 @@ public class ModsScreen extends Screen {
 	private static int place(List<Cell> out, List<Setting> part, int left, int y, int full, int cols) {
 		if (part.isEmpty()) return y;
 		int c = part.size() < 2 ? 1 : cols, cw = (full - (c - 1) * COLUMN_GAP) / c;
-		for (int i = 0; i < part.size(); i++) out.add(new Cell(part.get(i), null, left + (i % c) * (cw + COLUMN_GAP), y + (i / c) * ROW_H + 1, cw, 0));
+		for (int i = 0; i < part.size(); i++) out.add(new Cell(part.get(i), null, left + (i % c) * (cw + COLUMN_GAP), y + (i / c) * ROW_H + (ROW_H - ROW_IN) / 2, cw, 0));
 		return y + (part.size() + c - 1) / c * ROW_H;
 	}
 
@@ -601,11 +616,11 @@ public class ModsScreen extends Screen {
 	@Override
 	public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
 		Ui.panel(g, px, py, pw, ph);
-		g.fill(px + 1, py + HEADER, px + pw - 1, py + HEADER + 1, FAINT);
+		g.fill(px + 1, py + header, px + pw - 1, py + header + 1, FAINT);
 
 		// Header: icon and name, the two tabs, the close button.
-		Ui.icon(g, px + PAD, py + (HEADER - 14) / 2, 14);
-		if (wordmark()) Ui.text(g, "NewGen", px + PAD + 18, py + (HEADER - 7) / 2, Ui.TEXT, Ui.TITLE);
+		Ui.icon(g, px + pad, py + (header - 14) / 2, 14);
+		if (wordmark()) Ui.text(g, "NewGen", px + pad + 18, py + (header - 7) / 2, Ui.TEXT, Ui.TITLE);
 		String mods = Ui.tr("mods"), options = optionsLabel();
 		Ui.button(g, tabX(0), headY(), tabW(mods, false), BUTTON_H, mods, Ui.inside(mouseX, mouseY, tabX(0), headY(), tabW(mods, false), BUTTON_H),
 				themeView() ? Ui.DARK : Ui.SELECTED, Ui.CAPS);
@@ -628,9 +643,9 @@ public class ModsScreen extends Screen {
 				Ui.inside(mouseX, mouseY, right() - BUTTON_H, headY(), BUTTON_H, BUTTON_H) ? 1f : 0f, Ui.DARK, Ui.CAPS);
 
 		// Left column: the categories with their counts, and Edit HUD layout at its foot (not on the Theme tab).
-		int sx = px + PAD;
+		int sx = px + pad;
 		if (!themeView()) {
-		Ui.round(g, sx, barY() - 2, SIDE_W, py + ph - PAD - (barY() - 2), Ui.R_MD, Ui.CARD);
+		Ui.round(g, sx, barY() - 2, SIDE_W, py + ph - pad - (barY() - 2), Ui.R_MD, Ui.CARD);
 		for (int t = 0; t < TABS.length; t++) {
 			int y = sideRowY(t);
 			boolean on = selected == null && t == tab, over = Ui.inside(mouseX, mouseY, sx + 2, y, SIDE_W - 4, sideRow());
@@ -781,7 +796,7 @@ public class ModsScreen extends Screen {
 			button(g, contentX(), footY(), footW(Ui.tr("reset")), Ui.tr("reset"), mouseX, mouseY, Ui.DARK);
 			if (canEditHud()) {
 				String edit = Ui.tr("card.edit_hud");
-				int ew = footW(edit) + 14, ex = contentX() + footW(Ui.tr("reset")) + 6;
+				int ew = footW(edit) + 14, ex = contentX() + footW(Ui.tr("reset")) + SP_S;
 				Ui.button(g, ex, footY(), ew, BUTTON_H, edit, Ui.I_LAYOUT, Ui.inside(mouseX, mouseY, ex, footY(), ew, BUTTON_H) ? 1f : 0f, Ui.DARK, Ui.CAPS);
 			}
 		}
@@ -1280,7 +1295,7 @@ public class ModsScreen extends Screen {
 			minecraft.setScreen(new OptionsScreen(this, minecraft.options));
 			return true;
 		}
-		int sx = px + PAD;
+		int sx = px + pad;
 		if (!themeView() && left && minecraft.level != null && Ui.inside(mx, my, sx + 4, editY(), SIDE_W - 8, BUTTON_H)) {
 			minecraft.setScreen(new HubScreen());
 			return true;
@@ -1365,7 +1380,7 @@ public class ModsScreen extends Screen {
 				saveChange(mod);
 				Overlay.toast(Ui.trf("toast.reset", modName(mod)), undo);
 			});
-		} else if (left && canEditHud() && Ui.inside(mx, my, contentX() + footW(Ui.tr("reset")) + 6, footY(), footW(Ui.tr("card.edit_hud")) + 14, BUTTON_H)) {
+		} else if (left && canEditHud() && Ui.inside(mx, my, contentX() + footW(Ui.tr("reset")) + SP_S, footY(), footW(Ui.tr("card.edit_hud")) + 14, BUTTON_H)) {
 			editInHud(selected);
 		} else if (left && themeView() && inView(my) && previewAt(mx, my) != null) {
 			Setting.Choice palette = (Setting.Choice) setting("palette");
