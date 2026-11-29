@@ -7,6 +7,7 @@
 		"AnimatiumScreenMixin",
 		"OptionsAccessor",
 		"ScreenBlurMixin",
+		"EntityHitboxDebugRendererMixin",
 		"ClientLevelMixin",
 		"DebugRendererMixin",
 		"EmoteCapeLayerMixin",

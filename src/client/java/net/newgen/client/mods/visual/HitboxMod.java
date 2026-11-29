@@ -1,6 +1,7 @@
 package net.newgen.client.mods.visual;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.debug.DebugScreenEntries;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
 import net.minecraft.world.entity.Entity;
@@ -35,6 +36,11 @@ public class HitboxMod extends Mod {
 	private final Setting.Color hurtColor = color("hurt_color", "Damaged colour", 0xFFFF3030);
 	private final Setting.Bool reach = bool("reach", "Colour when in reach", false);
 	private final Setting.Color reachColor = color("reach_color", "In reach colour", 0xFF30FF30);
+	/**
+	 * While this mod is on, vanilla's F3+B boxes are never drawn (EntityHitboxDebugRendererMixin), so the two cannot
+	 * overlap. Off (default): ours always show. On: F3+B shows and hides ours, as it does vanilla's.
+	 */
+	private final Setting.Bool withF3B = bool("with_f3b", "Show only with F3+B", false);
 
 	private HitboxMod() {
 		super("hitbox", "Hitboxes", "Draws the hitbox of entities");
@@ -77,6 +83,7 @@ public class HitboxMod extends Mod {
 	/** Called once per frame while the level is drawn. */
 	public void emit(Minecraft mc, Entity camera, float partialTick) {
 		if (!enabled) return;
+		if (withF3B.value && !mc.debugEntries.isCurrentlyEnabled(DebugScreenEntries.ENTITY_HITBOXES)) return;
 		double max = range.get() * range.get();
 		float w = (float) width.get();
 		for (Entity e : mc.level.entitiesForRendering()) {
