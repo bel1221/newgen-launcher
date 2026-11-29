@@ -101,6 +101,7 @@ class MergedTest {
 		PingMod p = roundTrip("{\"ping\":{\"enabled\":false},\"ping_nametags\":{\"enabled\":false}}", PingMod::new);
 		assertFalse(p.enabled);
 		assertFalse(bool(p, "nametags"));
+		assertTrue(p.visible(), "turning Ping on later shows its HUD as it always did");
 	}
 
 	@Test

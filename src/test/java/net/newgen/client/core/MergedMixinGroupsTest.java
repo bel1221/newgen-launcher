@@ -80,6 +80,7 @@ class MergedMixinGroupsTest {
 		GlintColorizerMod g = roundTrip("{\"glint_colorizer\":{\"enabled\":false},\"shiny_pots\":{\"enabled\":false}}", fresh(GlintColorizerMod.class));
 		assertFalse(g.enabled);
 		assertFalse(g.potions.value);
+		assertTrue(bool(g, "recolour"), "turning Glint Colorizer on later recolours as it always did");
 	}
 
 	// ---- 4. Clean View <- Overlays ----
@@ -143,6 +144,8 @@ class MergedMixinGroupsTest {
 		CleanViewMod v = roundTrip("{\"clean_view\":{\"enabled\":false},\"overlay\":{\"enabled\":false}}", fresh(CleanViewMod.class));
 		assertFalse(v.enabled);
 		assertFalse(v.overlays.value);
+		assertEquals(0, v.distortion.get(), 1e-9, "turning Clean View on later stops the wobble, as \"No nausea\" (on by default) did");
+		v = roundTrip("{\"clean_view\":{\"enabled\":false,\"settings\":{\"nausea\":false}},\"overlay\":{\"enabled\":false}}", fresh(CleanViewMod.class));
 		assertEquals(100, v.distortion.get(), 1e-9);
 	}
 }

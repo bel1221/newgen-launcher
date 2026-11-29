@@ -41,7 +41,7 @@ public final class Merged {
 	static {
 		// 1. Ping on Nametags -> Ping: "Show on nametags". Ping turns on for it; when Ping itself was off its HUD stays hidden.
 		add("ping_nametags", "ping", "nametags", (c, p, cs, ps, cOn, pOn) -> {
-			if (!pOn) ps.addProperty("show_hud", false);
+			if (cOn && !pOn) ps.addProperty("show_hud", false);
 		});
 		// 2. Momentum -> Speed (the same element). Used alone, Momentum's place and look carry over and Speed is set
 		// to show what it showed: m/s, two decimals, no smoothing, horizontal unless vertical speed counted. Speed wins
@@ -59,8 +59,8 @@ public final class Merged {
 		// 3. Shiny Pots -> Glint Colorizer: "Glint on potions". Glint Colorizer off before -> it no longer recolours,
 		// unless Shiny Pots' "Custom glint colour" was on: then it recolours in that colour (it tinted every glint).
 		add("shiny_pots", "glint_colorizer", "potions", (c, p, cs, ps, cOn, pOn) -> {
-			if (pOn) return;
-			boolean custom = cOn && bool(cs, "custom_glint");
+			if (pOn || !cOn) return;
+			boolean custom = bool(cs, "custom_glint");
 			ps.addProperty("recolour", custom);
 			if (custom && cs.has("glint_color")) ps.add("color", cs.get("glint_color").deepCopy());
 		});
@@ -68,7 +68,7 @@ public final class Merged {
 		// (default on) -> 0; else Overlays on -> its value; else 100. Clean View off before -> its own hides stay off.
 		add("overlay", "clean_view", "overlays", (c, p, cs, ps, cOn, pOn) -> {
 			boolean nausea = !ps.has("nausea") || bool(ps, "nausea");
-			if (pOn && nausea) ps.addProperty("distortion", 0);
+			if (nausea && (pOn || !cOn)) ps.addProperty("distortion", 0);
 			else if (cOn) ps.add("distortion", cs.has("distortion") ? cs.get("distortion").deepCopy() : new com.google.gson.JsonPrimitive(100));
 			else ps.addProperty("distortion", 100);
 			if (!pOn && cOn) for (String own : new String[]{"own_particles", "lightning", "wither_aura"}) ps.addProperty(own, false);
