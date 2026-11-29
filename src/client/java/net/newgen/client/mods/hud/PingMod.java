@@ -6,7 +6,9 @@ import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.FormattedCharSequence;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.HashMap;
+import net.minecraft.client.multiplayer.ClientLevel;
 import java.util.UUID;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.decoration.ArmorStand;
@@ -79,17 +81,43 @@ public class PingMod extends ValueHud {
 		if (entity instanceof Player p) player = p;
 		else if (entity instanceof ArmorStand && entity.isInvisible() && (player = AttachedTags.owner(entity)) != null && AttachedTags.base) {}
 		else return original;
-		ClientPacketListener connection = Minecraft.getInstance().getConnection();
-		if (connection == null) return original;
-		PlayerInfo info = connection.getPlayerInfo(player.getUUID());
-		if (info == null || info.getLatency() <= 0) return original;
-		int ms = info.getLatency();
-		MutableComponent ping = Component.literal(tagText(ms, m.format.value))
-				.withColor((m.colour.value ? tagColour(ms) : m.plain.current()) & 0xFFFFFF);
-		return m.side.value.equals("Before name")
-				? Component.empty().append(ping).append(" ").append(original)
-				: Component.empty().append(original).append(" ").append(ping);
+		Tag t = tag(player);
+		if (t == null) return original;
+		// Cached per entity: rebuilt when the ping or the options change, or when the name itself changes (compared at
+		// most once a tick: vanilla makes a fresh name Component every frame, so identity can't be the key).
+		Decorated d = DECORATED.get(entity.getId());
+		if (d == null) {
+			if (DECORATED.size() > 1024) DECORATED.clear();
+			DECORATED.put(entity.getId(), d = new Decorated());
+		}
+		ClientLevel level = Minecraft.getInstance().level;
+		long tick = level == null ? 0 : level.getGameTime();
+		if (d.tick != tick || d.original == null) {
+			d.tick = tick;
+			if (!original.equals(d.original)) {
+				d.original = original;
+				d.result = null;
+			}
+		}
+		boolean before = before();
+		if (d.result == null || d.version != t.version || d.before != before) {
+			d.version = t.version;
+			d.before = before;
+			d.result = before
+					? Component.empty().append(t.ping).append(" ").append(d.original)
+					: Component.empty().append(d.original).append(" ").append(t.ping);
+		}
+		return d.result;
 	}
+
+	private static final class Decorated {
+		long tick = Long.MIN_VALUE;
+		Component original, result;
+		int version;
+		boolean before;
+	}
+
+	private static final Int2ObjectOpenHashMap<Decorated> DECORATED = new Int2ObjectOpenHashMap<>();
 
 	/** True when ping goes on name tags. */
 	public static boolean onNametags() {
@@ -104,7 +132,8 @@ public class PingMod extends ValueHud {
 
 	/** A player's ping as drawn next to a text display name tag; rebuilt only when the ping or the options change. */
 	public static final class Tag {
-		int ms = -1, key;
+		int ms = -1, key, version;
+		MutableComponent ping;
 		public FormattedCharSequence text;
 		public int width;
 	}
@@ -130,8 +159,10 @@ public class PingMod extends ValueHud {
 		if (t.ms != ms || t.key != key) {
 			t.ms = ms;
 			t.key = key;
-			t.text = Component.literal(tagText(ms, m.format.value))
-					.withColor((m.colour.value ? tagColour(ms) : m.plain.current()) & 0xFFFFFF).getVisualOrderText();
+			t.version++;
+			t.ping = Component.literal(tagText(ms, m.format.value))
+					.withColor((m.colour.value ? tagColour(ms) : m.plain.current()) & 0xFFFFFF);
+			t.text = t.ping.getVisualOrderText();
 			t.width = mc.font.width(t.text);
 		}
 		return t;
