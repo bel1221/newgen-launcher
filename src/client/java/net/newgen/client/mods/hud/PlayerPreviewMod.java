@@ -6,6 +6,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.world.entity.Pose;
@@ -60,6 +61,10 @@ public class PlayerPreviewMod extends HudMod {
 		state.lightCoords = 0xF000F0;
 		state.shadowPieces.clear();
 		state.outlineColor = 0;
+		// No name tag on the figure: with Nametag's "own name tag" on (shown in F5), the render state carries your name,
+		// which would cover the preview's head.
+		state.nameTag = null;
+		if (state instanceof AvatarRenderState avatar) avatar.scoreText = null;
 		if (state instanceof LivingEntityRenderState living) {
 			living.bodyRot = 180f + bodyTurn(rotation.value, yaw.get(), spinSpeed.get(), System.currentTimeMillis());
 			if (!rotation.value.equals("Follow") || living.pose == Pose.FALL_FLYING) {
