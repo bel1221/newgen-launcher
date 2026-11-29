@@ -11,7 +11,6 @@ public final class UtilityMods {
 
 	public static void register() {
 		Mods.register(CATEGORY, new ChatMod());
-		Mods.register(CATEGORY, new InventoryMod());
 		Mods.register(CATEGORY, new NickHiderMod());
 		Mods.register(CATEGORY, new ScreenshotMod());
 		Mods.register(CATEGORY, new ScrollableTooltipsMod());

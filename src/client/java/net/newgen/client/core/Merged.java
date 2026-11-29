@@ -79,6 +79,14 @@ public final class Merged {
 			if (pOn || !cOn) return;
 			for (String k : new String[]{"actions", "preview", "auto_copy", "auto_copy_image", "compact"}) ps.addProperty(k, false);
 		});
+		// 6. Keep Cursor -> Inventory Tweaks: "Keep cursor between screens". Inventory Tweaks off before -> its own
+		// scale, click-outside and dim stay vanilla.
+		add("inventory_mod", "inventory_tweaks", "keep_cursor", (c, p, cs, ps, cOn, pOn) -> {
+			if (pOn || !cOn) return;
+			ps.addProperty("gui_scale", "Unchanged");
+			ps.addProperty("click_outside", false);
+			ps.addProperty("dim", 75);
+		});
 	}
 
 	/** Moves every merged mod's entry into its parent; true when the file had any. */

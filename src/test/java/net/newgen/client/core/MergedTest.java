@@ -206,6 +206,43 @@ class MergedTest {
 		assertFalse(bool(m, "preview"));
 	}
 
+	// ---- 6. Inventory Tweaks <- Keep Cursor ----
+
+	@Test
+	void keepCursorOnTweaksOff() {
+		var m = roundTrip("{\"inventory_tweaks\":{\"enabled\":false,\"settings\":{\"gui_scale\":\"3\",\"click_outside\":true,\"dim\":20}},"
+				+ "\"inventory_mod\":{\"enabled\":true,\"settings\":{\"timeout\":5.0,\"chests_only\":true}}}",
+				net.newgen.client.mods.utility.InventoryTweaksMod::new);
+		assertTrue(m.enabled);
+		assertTrue(bool(m, "keep_cursor"));
+		assertEquals(5.0, ((Setting.Num) get(m, "timeout")).get(), 1e-9);
+		assertTrue(bool(m, "chests_only"));
+		assertEquals("Unchanged", ((Setting.Choice) get(m, "gui_scale")).value);
+		assertFalse(bool(m, "click_outside"));
+		assertEquals(75, ((Setting.Num) get(m, "dim")).get(), 1e-9);
+	}
+
+	@Test
+	void tweaksOnKeepCursorOff() {
+		var m = roundTrip("{\"inventory_tweaks\":{\"enabled\":true,\"settings\":{\"gui_scale\":\"3\",\"click_outside\":true,\"dim\":20}},"
+				+ "\"inventory_mod\":{\"enabled\":false,\"settings\":{\"timeout\":5.0}}}",
+				net.newgen.client.mods.utility.InventoryTweaksMod::new);
+		assertTrue(m.enabled);
+		assertFalse(bool(m, "keep_cursor"));
+		assertEquals("3", ((Setting.Choice) get(m, "gui_scale")).value);
+		assertTrue(bool(m, "click_outside"));
+		assertEquals(20, ((Setting.Num) get(m, "dim")).get(), 1e-9);
+	}
+
+	@Test
+	void tweaksAndKeepCursorBothOn() {
+		var m = roundTrip("{\"inventory_tweaks\":{\"enabled\":true,\"settings\":{\"dim\":20}},\"inventory_mod\":{\"enabled\":true}}",
+				net.newgen.client.mods.utility.InventoryTweaksMod::new);
+		assertTrue(m.enabled);
+		assertTrue(bool(m, "keep_cursor"));
+		assertEquals(20, ((Setting.Num) get(m, "dim")).get(), 1e-9);
+	}
+
 	// ---- the menu state ----
 
 	@Test
