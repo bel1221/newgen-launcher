@@ -91,8 +91,20 @@ pub fn presets() -> Vec<Preset> {
     // Mod Menu: hide the three Polyfrost entries from the mod list (Mod Menu's own setting;
     // the player can show them again in Mod Menu's options)
     set("modmenu.json", "hidden_mods", json!([]), json!(["oneconfig", "polycompose", "polydium"]));
+    // Mod Menu: hide the config button of every bundled or downloaded mod whose settings screen
+    // OneConfig takes over (its always-on compat mixins on Cloth's ConfigBuilderImpl, YACL's
+    // YetAnotherConfigLibImpl and tr7zw's AbstractConfigScreen), so its UI never opens from there.
+    // Found by scanning the jars for those libraries (2026-11-30); Mod Menu's own setting.
+    set("modmenu.json", "hidden_configs", json!([]), json!(HIDDEN_CONFIGS));
     list
 }
+
+/// Mods whose Mod Menu settings button would open OneConfig's UI:
+/// animatium (YACL), moreculling (Cloth), voicechat (Cloth), cloth-config (Cloth's own demo
+/// screen), entityculling (tr7zw's AbstractConfigScreen), and OneConfig's own (oneconfig,
+/// polydium).
+pub const HIDDEN_CONFIGS: [&str; 7] = ["animatium", "cloth-config", "entityculling", "moreculling", "oneconfig", "polydium", "voicechat"];
+
 
 fn read_marker(config: &Path) -> BTreeSet<String> {
     std::fs::read(config.join(MARKER))
@@ -272,6 +284,19 @@ mod tests {
         assert_eq!(oc["profileSwitchToast"], json!(false));
         assert_eq!(oc["hudUndoKeybind"]["keyCodes"], json!([]));
         assert_eq!(read(&dir.join("modmenu.json"))["hidden_mods"], json!(["oneconfig", "polycompose", "polydium"]));
+        assert_eq!(read(&dir.join("modmenu.json"))["hidden_configs"], json!(HIDDEN_CONFIGS));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn hidden_configs_respect_a_players_list() {
+        let dir = tmp("hidden-configs");
+        fs::write(dir.join("modmenu.json"), "{\n  \"hidden_mods\": [],\n  \"hidden_configs\": [\"iris\"]\n}").unwrap();
+        apply_to(&dir, &presets());
+        let mm = read(&dir.join("modmenu.json"));
+        assert_eq!(mm["hidden_configs"], json!(["iris"])); // the player's own list stays
+        assert_eq!(mm["hidden_mods"], json!(["oneconfig", "polycompose", "polydium"]));
+        assert!(fs::read_to_string(dir.join("modmenu.json")).unwrap().contains("\n  \"hidden_mods\""), "two-space indent kept");
         fs::remove_dir_all(&dir).unwrap();
     }
 
