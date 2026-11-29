@@ -27,7 +27,7 @@ class ScreenshotManagerScreen extends Screen {
 	private static final int ROW = 12, LIST_W = 170, TOP = 30, MAX_SIDE = 1280;
 	private static final Identifier TEXTURE = Identifier.fromNamespaceAndPath("newgen_client", "screenshot_manager");
 
-	private final ScreenshotManagerMod mod;
+	private final ScreenshotMod mod;
 	private final Screen parent;
 	private List<File> files = new ArrayList<>();
 	private File selected;
@@ -40,7 +40,7 @@ class ScreenshotManagerScreen extends Screen {
 	private boolean loading, failed;
 	private Button deleteButton, copyButton, favButton;
 
-	ScreenshotManagerScreen(ScreenshotManagerMod mod, Screen parent) {
+	ScreenshotManagerScreen(ScreenshotMod mod, Screen parent) {
 		super(Component.translatable("newgen_client.screenshot_manager.title"));
 		this.mod = mod;
 		this.parent = parent;
@@ -52,7 +52,7 @@ class ScreenshotManagerScreen extends Screen {
 		int by = height - 26, w = 74, gap = 4;
 		int x = width / 2 - (w * 5 + gap * 4) / 2;
 		addRenderableWidget(Button.builder(Component.translatable("newgen_client.screenshot_manager.folder"), b -> {
-			File dir = ScreenshotManagerMod.folder();
+			File dir = ScreenshotMod.folder();
 			dir.mkdirs();
 			Util.getPlatform().openFile(dir);
 		}).bounds(x, by, w, 20).build());
@@ -85,7 +85,7 @@ class ScreenshotManagerScreen extends Screen {
 	}
 
 	private void refresh() {
-		List<File> all = ScreenshotManagerMod.list();
+		List<File> all = ScreenshotMod.list();
 		if (onlyFavourites) all.removeIf(f -> !mod.isFavourite(f.getName()));
 		files = all;
 		File want = selected != null && files.contains(selected) ? selected : files.isEmpty() ? null : files.get(0);
@@ -132,7 +132,7 @@ class ScreenshotManagerScreen extends Screen {
 	/** The picture, shrunk to at most MAX_SIDE; null when it cannot be read. Off the game thread. */
 	private static NativeImage read(File file) {
 		try (InputStream in = Files.newInputStream(file.toPath()); NativeImage full = NativeImage.read(in)) {
-			int[] size = ScreenshotManagerMod.fit(full.getWidth(), full.getHeight(), Math.min(MAX_SIDE, full.getWidth()), Math.min(MAX_SIDE, full.getHeight()));
+			int[] size = ScreenshotMod.fit(full.getWidth(), full.getHeight(), Math.min(MAX_SIDE, full.getWidth()), Math.min(MAX_SIDE, full.getHeight()));
 			NativeImage small = new NativeImage(full.format(), size[0], size[1], false);
 			full.resizeSubRectTo(0, 0, full.getWidth(), full.getHeight(), small);
 			return small;
@@ -230,7 +230,7 @@ class ScreenshotManagerScreen extends Screen {
 		int areaW = right - previewX, areaH = listBottom() - TOP - 12;
 		g.fill(previewX, TOP - 2, right, listBottom() + 2, 0x80000000);
 		if (texW > 0) {
-			int[] s = ScreenshotManagerMod.fit(texW, texH, areaW, areaH);
+			int[] s = ScreenshotMod.fit(texW, texH, areaW, areaH);
 			int px = previewX + (areaW - s[0]) / 2, py = TOP + (areaH - s[1]) / 2;
 			g.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, px, py, 0f, 0f, s[0], s[1], texW, texH, texW, texH);
 		} else if (selected != null) {

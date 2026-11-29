@@ -169,6 +169,43 @@ class MergedTest {
 		assertEquals("m/s", ((Setting.Choice) get(sp, "speed_unit")).value);
 	}
 
+	// ---- 5. Screenshot <- Screenshot Manager ----
+
+	static final String SHOT_OPTS = "\"actions\":true,\"preview\":true,\"auto_copy\":true,\"auto_copy_image\":true,\"compact\":true";
+
+	@Test
+	void managerOnScreenshotOff() {
+		var m = roundTrip("{\"screenshot\":{\"enabled\":false,\"settings\":{" + SHOT_OPTS + "}},"
+				+ "\"screenshot_manager\":{\"enabled\":true,\"settings\":{\"open_key\":77,\"favourites\":\"a.png\\nb.png\"}}}",
+				net.newgen.client.mods.utility.ScreenshotMod::new);
+		assertTrue(m.enabled);
+		assertTrue(bool(m, "manager"));
+		assertEquals(77, ((Setting.Key) get(m, "open_key")).value);
+		assertEquals("a.png\nb.png",((Setting.Text) get(m, "favourites")).value, "favourites are player data");
+		for (String k : new String[]{"actions", "preview", "auto_copy", "auto_copy_image", "compact"}) assertFalse(bool(m, k), k + ": screenshots stay as quiet as before");
+	}
+
+	@Test
+	void screenshotOnManagerOff() {
+		var m = roundTrip("{\"screenshot\":{\"enabled\":true,\"settings\":{" + SHOT_OPTS + "}},"
+				+ "\"screenshot_manager\":{\"enabled\":false,\"settings\":{\"favourites\":\"a.png\"}}}",
+				net.newgen.client.mods.utility.ScreenshotMod::new);
+		assertTrue(m.enabled);
+		assertFalse(bool(m, "manager"));
+		assertEquals("a.png", ((Setting.Text) get(m, "favourites")).value);
+		for (String k : new String[]{"actions", "preview", "auto_copy", "auto_copy_image", "compact"}) assertTrue(bool(m, k), k);
+	}
+
+	@Test
+	void screenshotAndManagerBothOn() {
+		var m = roundTrip("{\"screenshot\":{\"enabled\":true,\"settings\":{\"preview\":false}},\"screenshot_manager\":{\"enabled\":true}}",
+				net.newgen.client.mods.utility.ScreenshotMod::new);
+		assertTrue(m.enabled);
+		assertTrue(bool(m, "manager"));
+		assertTrue(bool(m, "actions"));
+		assertFalse(bool(m, "preview"));
+	}
+
 	// ---- the menu state ----
 
 	@Test

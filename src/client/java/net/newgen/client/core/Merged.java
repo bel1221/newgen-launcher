@@ -73,6 +73,12 @@ public final class Merged {
 			else ps.addProperty("distortion", 100);
 			if (!pOn && cOn) for (String own : new String[]{"own_particles", "lightning", "wither_aura"}) ps.addProperty(own, false);
 		});
+		// 5. Screenshot Manager -> Screenshot: "Screenshot manager" (open key, button, favourites). Screenshot off
+		// before -> it stays quiet after a screenshot: no chat buttons, no toast, no auto copy, the vanilla message.
+		add("screenshot_manager", "screenshot", "manager", (c, p, cs, ps, cOn, pOn) -> {
+			if (pOn || !cOn) return;
+			for (String k : new String[]{"actions", "preview", "auto_copy", "auto_copy_image", "compact"}) ps.addProperty(k, false);
+		});
 	}
 
 	/** Moves every merged mod's entry into its parent; true when the file had any. */

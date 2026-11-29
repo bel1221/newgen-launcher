@@ -62,8 +62,8 @@ class Wave3Utility2Test {
 
 	@Test
 	void previewFit() {
-		assertArrayEquals(new int[] {400, 225}, ScreenshotManagerMod.fit(1920, 1080, 400, 400));
-		assertArrayEquals(new int[] {200, 400}, ScreenshotManagerMod.fit(500, 1000, 400, 400));
-		assertArrayEquals(new int[] {0, 0}, ScreenshotManagerMod.fit(0, 10, 400, 400));
+		assertArrayEquals(new int[] {400, 225}, ScreenshotMod.fit(1920, 1080, 400, 400));
+		assertArrayEquals(new int[] {200, 400}, ScreenshotMod.fit(500, 1000, 400, 400));
+		assertArrayEquals(new int[] {0, 0}, ScreenshotMod.fit(0, 10, 400, 400));
 	}
 }
