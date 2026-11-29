@@ -3,12 +3,15 @@ package net.newgen.client.mods.hud;
 import net.minecraft.client.gui.GuiGraphics;
 import net.newgen.client.core.Setting;
 
-/** Sidebar scoreboard: hide the score numbers, own colours, a border and the side of the screen. Hooks are in GuiMixin. */
+/** Sidebar scoreboard: hide the score numbers, own colours, background opacity, text shadow, a border and the side of the screen. Hooks are in GuiMixin. */
 public class ScoreboardMod extends VanillaPartMod {
 	public final Setting.Bool hideNumbers = bool("hide_numbers", "Hide red score numbers", false);
 	public final Setting.Bool customColors = bool("custom_colors", "Custom colours", false);
 	public final Setting.Color titleColor = color("title_color", "Title background colour", 0x66000000);
 	public final Setting.Color backgroundColor = color("background_color", "Background colour", 0x4D000000);
+	/** Percent of the background's alpha kept, vanilla's colours or ours; 0 leaves only the text on the game. */
+	public final Setting.Num backgroundOpacity = num("background_opacity", "Background opacity", 100, 0, 100, 5);
+	public final Setting.Bool textShadow = bool("text_shadow", "Text shadow", false);
 	public final Setting.Bool border = bool("border", "Border", false);
 	public final Setting.Color borderColor = color("border_color", "Border colour", 0xFF000000);
 	public final Setting.Num borderWidth = num("border_width", "Border width", 1, 1, 4, 1);
@@ -65,7 +68,15 @@ public class ScoreboardMod extends VanillaPartMod {
 		maxX = Math.max(maxX, Math.max(x1, x2));
 		minY = Math.min(minY, Math.min(y1, y2));
 		maxY = Math.max(maxY, Math.max(y1, y2));
-		if (!enabled || !customColors.value) return color;
-		return title ? titleColor.current() : backgroundColor.current();
+		if (!enabled) return color;
+		if (customColors.value) color = title ? titleColor.current() : backgroundColor.current();
+		int pct = (int) backgroundOpacity.get();
+		if (pct >= 100) return color;
+		return (color >>> 24) * pct / 100 << 24 | color & 0xFFFFFF;
+	}
+
+	/** Whether the sidebar's title, names and scores get a drop shadow (vanilla draws them without one). */
+	public boolean shadow(boolean vanilla) {
+		return enabled && textShadow.value || vanilla;
 	}
 }

@@ -111,6 +111,14 @@ public class GuiMixin {
 		g.fill(x1, y1, x2, y2, HudMods.SCOREBOARD.fill(x1, y1, x2, y2, color, false));
 	}
 
+	// Text shadow: the title, every name and every score are drawString(font, text, x, y, colour, shadow = false).
+	@ModifyArg(method = "displayScoreboardSidebar", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/gui/GuiGraphics;drawString(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;IIIZ)V"),
+			index = 5)
+	private boolean newgen$scoreboardShadow(boolean shadow) {
+		return HudMods.SCOREBOARD.shadow(shadow);
+	}
+
 	// Tab toggle: the list stays open after one press of the player list key.
 	@Redirect(method = "renderTabList", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/KeyMapping;isDown()Z"))
 	private boolean newgen$tabToggle(KeyMapping key) {
