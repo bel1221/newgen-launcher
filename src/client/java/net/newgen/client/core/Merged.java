@@ -56,6 +56,14 @@ public final class Merged {
 			ps.addProperty("smoothing", 0);
 			ps.addProperty("show_unit", true);
 		});
+		// 3. Shiny Pots -> Glint Colorizer: "Glint on potions". Glint Colorizer off before -> it no longer recolours,
+		// unless Shiny Pots' "Custom glint colour" was on: then it recolours in that colour (it tinted every glint).
+		add("shiny_pots", "glint_colorizer", "potions", (c, p, cs, ps, cOn, pOn) -> {
+			if (pOn) return;
+			boolean custom = cOn && bool(cs, "custom_glint");
+			ps.addProperty("recolour", custom);
+			if (custom && cs.has("glint_color")) ps.add("color", cs.get("glint_color").deepCopy());
+		});
 	}
 
 	/** Moves every merged mod's entry into its parent; true when the file had any. */

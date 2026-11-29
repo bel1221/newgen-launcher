@@ -32,7 +32,6 @@
 		"NameTagStorageMixin",
 		"OverlayTextureAccessor",
 		"ParticleEngineMixin",
-		"RenderTypeMixin",
 		"ScreenEffectRendererMixin",
 		"ZoomScrollMixin"
 	],

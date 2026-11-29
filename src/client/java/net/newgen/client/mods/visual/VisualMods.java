@@ -35,7 +35,6 @@ public final class VisualMods {
 		Mods.register(CATEGORY, OverlayMod.I);
 		Mods.register(CATEGORY, ParticleChangerMod.I);
 		Mods.register(CATEGORY, ShieldsMod.I);
-		Mods.register(CATEGORY, ShinyPotsMod.I);
 		Mods.register(CATEGORY, TimeChangerMod.I);
 		Mods.register(CATEGORY, TntCountdownMod.I);
 		Mods.register(CATEGORY, WeatherChangerMod.I);
