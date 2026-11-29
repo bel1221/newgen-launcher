@@ -83,6 +83,8 @@ icons = ["assets/newgen/icon.png"]
 resources = [
   { src = "videos", target = "videos" },
   { src = "../mods", target = "mods" },
+  # Licence texts of every bundled and downloaded mod (ATTRIBUTION.md), next to mods\
+  { src = "../licenses", target = "licenses" },
 ]
 
 [package.metadata.packager.nsis]

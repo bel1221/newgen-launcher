@@ -1,0 +1,124 @@
+Where each file in this folder came from. Licence files are unmodified, byte-for-byte copies.
+
+[animatium]
+  fabric.mod.json  <-  fabric.mod.json inside animatium-4.4.1+1.21.11-fabric.jar (byte-for-byte copy)
+  LICENSE-current-source-branch.md  <-  https://raw.githubusercontent.com/Legacy-Visuals-Project/Animatium/dev/1.21.11/LICENSE at commit 46e05f6bf8cf77f06fd3aa56b60077930f6c5d2e (downloaded 2026-11-30, byte-for-byte)
+  README.txt  <-  written by the Newgen Launcher maintainers (not a licence text)
+
+[asynclogger]
+  LICENSE  <-  LICENSE inside asynclogger-2.2.3+1.21.11-fabric.jar (byte-for-byte copy)
+  LICENSE_NightConfig  <-  LICENSE_NightConfig inside asynclogger-2.2.3+1.21.11-fabric.jar (byte-for-byte copy)
+  LICENSE_disruptor  <-  LICENSE_disruptor inside asynclogger-2.2.3+1.21.11-fabric.jar (byte-for-byte copy)
+
+[cloth-config]
+  LICENSE.md  <-  LICENSE.md inside cloth-config-21.11.153-fabric.jar (byte-for-byte copy)
+
+[common]
+  GPL-3.0.txt  <-  this repository's LICENSE (GNU GPL v3 text)
+  LGPL-3.0.txt  <-  https://www.gnu.org/licenses/lgpl-3.0.txt (downloaded 2026-11-30)
+  Apache-2.0.txt  <-  https://www.apache.org/licenses/LICENSE-2.0.txt (downloaded 2026-11-30)
+
+[entityculling]
+  LICENSE-EntityCulling  <-  LICENSE-EntityCulling inside entityculling-fabric-1.12.2-mc1.21.11.jar (byte-for-byte copy)
+
+[fabric-api]
+  LICENSE-fabric-api  <-  LICENSE-fabric-api inside fabric-api-0.141.6+1.21.11.jar (byte-for-byte copy)
+
+[fabric-language-kotlin]
+  LICENSE_fabric-language-kotlin  <-  LICENSE_fabric-language-kotlin inside fabric-language-kotlin-1.14.2+kotlin.2.4.21.jar (byte-for-byte copy)
+  NOTICE-Kotlin.txt  <-  https://raw.githubusercontent.com/JetBrains/kotlin/master/license/NOTICE.txt (the bundled Kotlin libraries' Apache-2.0 NOTICE; fabric-language-kotlin has no NOTICE of its own) (downloaded 2026-11-30, byte-for-byte)
+
+[fastserverpings]
+  LICENSE  <-  LICENSE_root project 'FastServerPings' inside FastServerPings-1.1.4+1.21.11.jar (byte-for-byte copy)
+
+[ferritecore]
+  LICENSE  <-  https://raw.githubusercontent.com/malte0811/FerriteCore/build-8.2.0/LICENSE (tag build-8.2.0) (downloaded 2026-11-30, byte-for-byte)
+
+[fzzy_config]
+  LICENSE  <-  https://raw.githubusercontent.com/fzzyhmstrs/fconfig/1.21.11/LICENSE at commit 1da3f991f75ab51c9b61f5b53bbefc082fbff132 (downloaded 2026-11-30, byte-for-byte)
+
+[gnetum]
+  LICENSE  <-  LICENSE inside Gnetum-4.6.5+1.21.11-fabric.jar (byte-for-byte copy)
+
+[immediatelyfast]
+  LICENSE  <-  LICENSE_ImmediatelyFast inside ImmediatelyFast-Fabric-1.14.3+1.21.11.jar (byte-for-byte copy)
+
+[iris]
+  LICENSE  <-  https://raw.githubusercontent.com/IrisShaders/Iris/1.21.11/LICENSE at commit 0a1fcaae55099356bf53410b4f5302753edb0ffc (downloaded 2026-11-30, byte-for-byte)
+
+[ixeris]
+  LICENSE  <-  LICENSE inside Ixeris-4.6.11+1.21.11-fabric.jar (byte-for-byte copy)
+  LICENSE-NightConfig  <-  LICENSE-NightConfig inside Ixeris-4.6.11+1.21.11-fabric.jar (byte-for-byte copy)
+
+[krypton]
+  LICENSE  <-  LICENSE inside krypton-0.2.10.jar (byte-for-byte copy)
+
+[languagereload]
+  LICENSE  <-  LICENSE inside language-reload-1.7.7+1.21.11.jar (byte-for-byte copy)
+
+[lithium]
+  LICENSE.md  <-  LICENSE.md inside lithium-fabric-0.21.4+mc1.21.11.jar (byte-for-byte copy)
+
+[modernfix]
+  LICENSE  <-  LICENSE_modernfix inside modernfix-5.26.3-build.2.jar (byte-for-byte copy)
+
+[modmenu]
+  LICENSE  <-  LICENSE inside modmenu-17.0.1.jar (byte-for-byte copy)
+
+[moreculling]
+  LICENSE  <-  https://raw.githubusercontent.com/fxmorin/moreculling/v1.6.2/LICENSE (tag v1.6.2) (downloaded 2026-11-30, byte-for-byte)
+
+[newgen_client]
+  PlayerAnimationLibrary-LICENSE.txt  <-  META-INF/licenses/PlayerAnimationLibrary-LICENSE.txt inside newgen-client-1.0.0.jar (byte-for-byte copy)
+  BendableCuboids-LICENSE.txt  <-  META-INF/licenses/BendableCuboids-LICENSE.txt inside newgen-client-1.0.0.jar (byte-for-byte copy)
+  Inter-font-OFL.txt  <-  assets/newgen_client/font/inter-license.txt inside newgen-client-1.0.0.jar (byte-for-byte copy)
+  JCodec-LICENSE.txt  <-  https://raw.githubusercontent.com/jcodec/jcodec/master/LICENSE (JCodec 0.2.5, nested in the jar; the repository has no v0.2.5 tag) (downloaded 2026-11-30, byte-for-byte)
+  README.txt  <-  written by the Newgen Launcher maintainers (not a licence text)
+
+[newgen-teamview]
+  README.txt  <-  written by the Newgen Launcher maintainers (not a licence text)
+
+[obe]
+  LICENSE  <-  LICENSE_obe inside obe+1.21.11-1.2.16.jar (byte-for-byte copy)
+
+[oneconfig]
+  LICENSE  <-  https://raw.githubusercontent.com/Polyfrost/OneConfig/v1/LICENSE at commit 0a288c8ac85a912d15b8441c6b7bf3a923c223e7 (branch v1; the repository has no 1.9.5 tag). Complete and unaltered, including the Additional Terms Applicable to OneConfig (downloaded 2026-11-30, byte-for-byte)
+
+[optipainting]
+  LICENSE  <-  https://codeberg.org/MicrocontrollersDev/OptiPainting/raw/branch/master/LICENSE at commit 3d1c13e968e1b1e5c824919bc3c02d6ce53e814f (downloaded 2026-11-30, byte-for-byte)
+
+[particle_core]
+  LICENSE  <-  https://raw.githubusercontent.com/fzzyhmstrs/pc/1.21.11/LICENSE at commit cafa2f25b5aa8cd61c7ff7034c42be6a66bc5998 (downloaded 2026-11-30, byte-for-byte)
+
+[placeholder-api]
+  LICENSE  <-  LICENSE_placeholder-api inside placeholder-api-2.8.2+1.21.10.jar (byte-for-byte copy)
+
+[polycompose]
+  LICENSE  <-  https://raw.githubusercontent.com/Polyfrost/PolyCompose/main/LICENSE at commit 2593e3cad25ba7f1ed4b967722fcd8bd3c8880c4 (no 3.0.10 tag). It is the same text as OneConfig's: LGPL-3.0 with the Additional Terms Applicable to OneConfig, unaltered (downloaded 2026-11-30, byte-for-byte)
+
+[polydium]
+  LICENSE.md  <-  https://raw.githubusercontent.com/Polyfrost/Polydium/main/LICENSE.md at commit d9b3c009e40eb679319dbcb9fb3de6dd79ae9353 (no 1.4.25 tag). PolyForm Shield 1.0.0, verbatim; no 'Required Notice:' lines were found (downloaded 2026-11-30, byte-for-byte)
+
+[quick-pack]
+  LICENSE  <-  https://raw.githubusercontent.com/DrexHD/quick-pack/main/LICENSE at commit 7a761dd4140f8536b368752afa244f8146621a2a (GPL-3.0; the jar declares GPLv3, Modrinth says MIT, the stricter GPL-3.0 is followed) (downloaded 2026-11-30, byte-for-byte)
+
+[reeses-sodium-options]
+  LICENSE.txt  <-  LICENSE.txt inside reeses-sodium-options-fabric-2.2.4+mc1.21.11.jar (byte-for-byte copy)
+
+[scalablelux]
+  LICENSE  <-  https://raw.githubusercontent.com/RelativityMC/ScalableLux/0.1.6/LICENSE (tag 0.1.6) (downloaded 2026-11-30, byte-for-byte)
+
+[sodium]
+  LICENSE.md  <-  LICENSE.md inside sodium-fabric-0.8.14+mc1.21.11.jar (byte-for-byte copy)
+
+[sodium-extra]
+  LICENSE.txt  <-  LICENSE.txt inside sodium-extra-fabric-0.9.5+mc1.21.11.jar (byte-for-byte copy)
+
+[voicechat]
+  TERMS.txt  <-  written by the Newgen Launcher maintainers (not a licence text)
+
+[windows-priority-boost]
+  LICENSE  <-  https://raw.githubusercontent.com/girlbossdev/MinecraftMMCSS/main/LICENSE at commit 4f3be97da24b3c96ff5f1da9e87b45029fa74913 (downloaded 2026-11-30, byte-for-byte)
+
+[yet_another_config_lib_v3]
+  LICENSE  <-  https://raw.githubusercontent.com/isXander/YetAnotherConfigLib/main/LICENSE at commit 97f89e5bd0eff3811324680b6dec9e0e1009b8c0 (no 3.8.2 tag found) (downloaded 2026-11-30, byte-for-byte)

@@ -1,0 +1,4 @@
+Simple Voice Chat 1.21.11-2.6.24 (mod id voicechat) by henkelmax. https://modrinth.com/mod/simple-voice-chat
+Licence: All Rights Reserved (Modrinth: LicenseRef-All-Rights-Reserved; fabric.mod.json: "All Rights Reserved"). No licence file exists in the jar or in the repository (github.com/henkelmax/simple-voice-chat, branch 1.21.11).
+The author's FAQ (https://modrepo.de/minecraft/voicechat/faq, read 2026-11-30) says: "Am I allowed to use this mod in a modpack? Yes. But please make sure to give credit."
+That permits use in modpacks but does not clearly grant rehosting the jar, so Newgen Launcher does NOT ship it: the launcher downloads the official file from cdn.modrinth.com on the player's PC (config.json downloadedMods). Credit: Simple Voice Chat by henkelmax (Max Henkel).
