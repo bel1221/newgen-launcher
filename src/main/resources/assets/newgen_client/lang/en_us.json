@@ -122,7 +122,7 @@
 	"newgen_client.mod.keystrokes.name": "Keystrokes",
 	"newgen_client.mod.light_overlay.description": "Marks the blocks that are dark enough for monsters to spawn",
 	"newgen_client.mod.light_overlay.name": "Light Overlay",
-	"newgen_client.mod.lighting.description": "Brightens dark places beyond the vanilla brightness slider",
+	"newgen_client.mod.lighting.description": "Fullbright: everything fully lit, with no block shading",
 	"newgen_client.mod.lighting.name": "Lighting",
 	"newgen_client.mod.locator_bar.description": "Hides the locator bar, so the XP bar shows instead",
 	"newgen_client.mod.locator_bar.name": "Locator Bar",
@@ -684,5 +684,12 @@
 	"newgen_client.setting.show_only_with_f3_b": "Show only with F3+B",
 	"newgen_client.setting.colour_armour_too": "Colour armour too",
 	"newgen_client.setting.background_opacity": "Background opacity",
-	"newgen_client.setting.text_shadow": "Text shadow"
+	"newgen_client.setting.text_shadow": "Text shadow",
+	"newgen_client.setting.mode": "Mode",
+	"newgen_client.choice.fullbright": "Fullbright",
+	"newgen_client.choice.gamma_boost": "Gamma boost",
+	"newgen_client.setting.remove_block_shading": "Remove block shading",
+	"newgen_client.tip.lighting.mode": "Fullbright lights every block and mob fully at any light level, like night vision with no blue tint. Gamma boost only raises the brightness slider, so dark places keep their shades.",
+	"newgen_client.tip.lighting.brightness": "Gamma boost only: how far past the vanilla brightness slider to go.",
+	"newgen_client.tip.lighting.flat_shading": "Fullbright only: turns off smooth-lighting shadows in corners and makes every side of a block as bright as the top. Loaded chunks rebuild once when it changes."
 }

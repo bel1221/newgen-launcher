@@ -272,7 +272,7 @@
 	"newgen_client.mod.light_overlay.name": "Lớp phủ ánh sáng",
 	"newgen_client.mod.light_overlay.description": "Đánh dấu các khối đủ tối để quái vật xuất hiện",
 	"newgen_client.mod.lighting.name": "Độ sáng",
-	"newgen_client.mod.lighting.description": "Làm sáng chỗ tối hơn mức tối đa của thanh độ sáng gốc",
+	"newgen_client.mod.lighting.description": "Sáng tối đa: mọi thứ sáng hoàn toàn, không còn bóng trên khối",
 	"newgen_client.mod.locator_bar.name": "Thanh định vị",
 	"newgen_client.mod.locator_bar.description": "Ẩn thanh định vị để hiện lại thanh kinh nghiệm",
 	"newgen_client.mod.memory.name": "Bộ nhớ",
@@ -1261,5 +1261,11 @@
 	"newgen_client.setting.copy_image_automatically": "Tự sao chép ảnh",
 	"newgen_client.setting.blur_behind_inventories_and_chests": "Làm mờ sau túi đồ và rương",
 	"newgen_client.setting.show_only_with_f3_b": "Chỉ hiện khi bật F3+B",
-	"newgen_client.setting.colour_armour_too": "Tô màu cả giáp"
+	"newgen_client.setting.colour_armour_too": "Tô màu cả giáp",
+	"newgen_client.choice.fullbright": "Sáng tối đa",
+	"newgen_client.choice.gamma_boost": "Tăng gamma",
+	"newgen_client.setting.remove_block_shading": "Bỏ bóng trên khối",
+	"newgen_client.tip.lighting.mode": "Sáng tối đa làm mọi khối và sinh vật sáng hoàn toàn ở mọi mức ánh sáng, như hiệu ứng nhìn đêm nhưng không ám màu xanh. Tăng gamma chỉ nâng thanh độ sáng nên chỗ tối vẫn còn bóng.",
+	"newgen_client.tip.lighting.brightness": "Chỉ cho Tăng gamma: sáng hơn thanh độ sáng gốc bao nhiêu.",
+	"newgen_client.tip.lighting.flat_shading": "Chỉ cho Sáng tối đa: tắt bóng mờ ở góc của ánh sáng mượt và làm mọi mặt khối sáng như mặt trên. Các chunk đã tải được dựng lại một lần khi đổi."
 }
