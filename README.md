@@ -16,7 +16,7 @@ Everything lives in one in-game menu (**Right Shift** by default, rebindable). T
 |---|---|---|
 | HUD | 70 | FPS, CPS, coordinates, keystrokes, mouse strokes, armor status, potion effects, ping, TPS, clock, combo, reach display, cooldowns, media player (what's playing on your PC), and restylable vanilla parts (hotbar, health/hunger/XP bars, scoreboard, tab list, boss bar, titles) |
 | Visual | 35 | Zoom, FOV, block outline, crosshair, hit color, hitboxes, fog, time and weather changer, particle changer, nametags, shiny pots, glint colorizer, menu blur, **Theme**, and **Legacy Animations** (shown only when Animatium is installed) |
-| Utility | 24 | Chat tweaks, waypoints, minimap, shulker preview, slot locking and binding, drop protection, inventory tweaks, screenshot manager, pack organizer, sound volumes, unfocused FPS limits, kill sounds |
+| Utility | 23 | Chat tweaks, waypoints, shulker preview, slot locking and binding, drop protection, inventory tweaks, screenshot manager, pack organizer, sound volumes, unfocused FPS limits, kill sounds |
 | Controls | 8 | Freelook, snaplook, toggle sneak/sprint, auto-text hotkeys and actions, hotbar tweaks, **Emotes** |
 
 Around the mods:

@@ -15,6 +15,8 @@ public class CleanViewMod extends Mod {
 	public final Setting.Bool witherAura = bool("wither_aura", "Hide the wither armour glow", false);
 	/** Replaces Clean View's old "No nausea" switch (0 %) and the Overlays mod's distortion slider. */
 	public final Setting.Num distortion = num("distortion", "Nausea and portal wobble %", 0, 0, 100, 5);
+	/** The head and neck of the horse, donkey, mule or camel you ride, hidden in first person (EntityRenderDispatcherMixin marks it). */
+	public final Setting.Bool headlessMount = bool("headless_mount", "Headless horse", false);
 	// The former Overlays mod: its switch and its options, ids as they were.
 	public final Setting.Bool overlays = bool("overlays", "Screen overlays", false);
 	public final Setting.Bool hideFire = bool("hide_fire", "Hide fire overlay", false);
@@ -27,6 +29,11 @@ public class CleanViewMod extends Mod {
 	private CleanViewMod() {
 		super("clean_view", "Clean View", "Hides visual noise: your own effect particles, lightning, wither glow, nausea, screen overlays");
 		section("overlays", overlays, hideFire, lowerFire, hidePumpkin, hidePowderSnow, hideWater, pumpkinOpacity);
+	}
+
+	/** Headless horse applies. */
+	public boolean headless() {
+		return enabled && headlessMount.value;
 	}
 
 	/** The screen overlay options apply. */
