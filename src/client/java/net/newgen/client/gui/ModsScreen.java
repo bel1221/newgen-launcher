@@ -50,6 +50,10 @@ public class ModsScreen extends Screen {
 	/** The state chips over the grid. */
 	private static final String[] STATES = {"state.all", "state.on", "state.off"};
 
+	/** The one spacing scale of this menu: every gap, padding and margin is one of these. */
+	private static final int SP_XS = 4, SP_S = 8, SP_M = 12, SP_L = 16, SP_XL = 24;
+	/** Room above a section title that follows other rows. */
+	private static final int SECTION_GAP = SP_M;
 	private static final int TOAST_H = 32, PAD = 8, HEADER = 28, SIDE_W = 92, SIDE_ROW = 16, GAP = 6, HEAD_H = 14;
 	/** An option row: a 22-unit slot (room between switches), its contents laid out in the middle 20 (ROW_IN). */
 	private static final int ROW_H = 22, ROW_IN = 20;
@@ -415,6 +419,7 @@ public class ModsScreen extends Screen {
 		Mods.seen.add(mod.id);
 		rowScroll = rowGoal = 0;
 		if (focusOn == null) return;
+		unfold(focusOn); // an option inside a folded section opens it
 		for (Cell c : cells()) {
 			if (c.setting != focusOn) continue;
 			rowGoal = Math.max(0, c.y - viewTop() - ROW_H * 2);
@@ -440,8 +445,11 @@ public class ModsScreen extends Screen {
 		};
 	}
 
-	/** One thing in the options view: an option (setting) or a section heading (heading), at its place on screen. */
-	private record Cell(Setting setting, String heading, int x, int y, int w) {
+	/**
+	 * One thing in the options view, at its place on screen: an option (setting), a section title (heading), or a
+	 * fold (heading and its fold action as setting; count = the options it holds).
+	 */
+	private record Cell(Setting setting, String heading, int x, int y, int w, int count) {
 	}
 
 	/**
@@ -452,40 +460,128 @@ public class ModsScreen extends Screen {
 		List<Cell> out = new ArrayList<>();
 		int left = contentX(), full = contentRight() - left, top = viewTop() - rowScroll, y = top;
 		if (themeView()) y += PREVIEW_H; // the palette cards come first
-		if (hudPreview() != null) y += HUD_PREVIEW_H; // a HUD mod: its element, live, first
-		boolean sections = selected.settings.size() > 6;
-		int cols = sections && full >= 300 ? 2 : 1;
-		int colW = (full - (cols - 1) * COLUMN_GAP) / cols;
-		// A HUD element's shared style options (and Apply to all / Copy from) go in their own last section, Style.
-		java.util.Set<Setting> style = new java.util.HashSet<>();
-		for (net.newgen.client.core.HudMod h : new net.newgen.client.core.HudMod[]{selected instanceof net.newgen.client.core.HudMod hm ? hm : null, selected.hud}) {
-			if (h == null) continue;
-			style.addAll(h.style);
-			for (Setting s : selected.settings) if (s instanceof Setting.Action && (s.id.endsWith("apply_all") || s.id.endsWith("copy_from"))) style.add(s);
+		if (hudPreview() != null) y += HUD_PREVIEW_H + SP_M; // a HUD mod: its element, live, first
+		// The page: the mod's own options first (General / Colour when there are many), then its Advanced options
+		// (folded), then the HUD style every element shares (folded), with the rarely used style options in a
+		// further fold. Folding is remembered per mod; nothing is removed and no setting id changes.
+		List<Setting> own = new ArrayList<>(), colours = new ArrayList<>(), advanced = new ArrayList<>(),
+				style = new ArrayList<>(), more = new ArrayList<>();
+		for (Setting s : selected.settings) {
+			if (s instanceof Setting.Hidden) continue;
+			switch (group(s)) {
+				case STYLE -> style.add(s);
+				case MORE_STYLE -> more.add(s);
+				case ADVANCED -> advanced.add(s);
+				default -> (s instanceof Setting.Color ? colours : own).add(s);
+			}
 		}
-		for (int pass = 0; pass < 3; pass++) {
-			List<Setting> part = new ArrayList<>();
-			for (Setting s : selected.settings) {
-				if (s instanceof Setting.Hidden) continue;
-				if (style.contains(s)) {
-					if (pass == 2) part.add(s);
-				} else if (sections ? s instanceof Setting.Color == (pass == 1) : pass == 0) part.add(s);
+		boolean sections = own.size() + colours.size() > 6;
+		if (!sections) {
+			own.addAll(colours); // a short page keeps its options in their own order, without headings
+			own.sort(java.util.Comparator.comparingInt(selected.settings::indexOf));
+			colours.clear();
+		}
+		int cols = full >= 300 ? 2 : 1;
+		if (sections && !own.isEmpty()) y = heading(out, null, "section.general", 0, left, y, full);
+		y = place(out, own, left, y, full, sections ? cols : 1);
+		if (!colours.isEmpty()) y = heading(out, null, "section.colour", 0, left, y, full);
+		// The Colour section is one column: its rows carry a label, a swatch and a code, and need the width.
+		y = place(out, colours, left, y, full, 1);
+		if (!advanced.isEmpty()) {
+			y = heading(out, foldAdvanced, "section.advanced", advanced.size(), left, y, full);
+			if (isOpen(foldAdvanced)) y = place(out, advanced, left, y, full, cols);
+		}
+		if (!style.isEmpty() || !more.isEmpty()) {
+			y = heading(out, foldStyle, "section.style", style.size() + more.size(), left, y, full);
+			if (isOpen(foldStyle)) {
+				y = place(out, style, left, y, full, cols);
+				if (!more.isEmpty()) {
+					y = heading(out, foldMore, "section.more_style", more.size(), left, y, full);
+					if (isOpen(foldMore)) y = place(out, more, left, y, full, cols);
+				}
 			}
-			if (part.isEmpty()) continue;
-			if (sections || pass == 2) {
-				if (!out.isEmpty()) y += 8; // a section after another gets room above its title
-				out.add(new Cell(null, Ui.tr(pass == 0 ? "section.general" : pass == 1 ? "section.colour" : "section.style"), left, y, full));
-				y += HEAD_H;
-			}
-			// The Colour section is one column: its rows carry a label, a swatch and a code, and need the width.
-			int c = pass == 1 ? 1 : cols, cw = pass == 1 ? full : colW;
-			for (int i = 0; i < part.size(); i++) {
-				out.add(new Cell(part.get(i), null, left + (i % c) * (cw + COLUMN_GAP), y + (i / c) * ROW_H + 1, cw));
-			}
-			y += (part.size() + c - 1) / c * ROW_H;
 		}
 		rowsHeight = y - top;
 		return out;
+	}
+
+	/** A section title (fold null) or a fold that opens and closes its section; returns the y under it. */
+	private int heading(List<Cell> out, Setting.Action fold, String key, int count, int left, int y, int w) {
+		if (!out.isEmpty()) y += SECTION_GAP; // a section after another gets room above its title
+		out.add(new Cell(fold, Ui.tr(key), left, y, w, count));
+		return y + HEAD_H + SP_XS;
+	}
+
+	/** Lays rows out in cols columns (left to right, then down); returns the y under the last row. */
+	private static int place(List<Cell> out, List<Setting> part, int left, int y, int full, int cols) {
+		if (part.isEmpty()) return y;
+		int c = part.size() < 2 ? 1 : cols, cw = (full - (c - 1) * COLUMN_GAP) / c;
+		for (int i = 0; i < part.size(); i++) out.add(new Cell(part.get(i), null, left + (i % c) * (cw + COLUMN_GAP), y + (i / c) * ROW_H + 1, cw, 0));
+		return y + (part.size() + c - 1) / c * ROW_H;
+	}
+
+	// ---- the folds of an options page ----
+
+	private static final int OWN = 0, ADVANCED = 1, STYLE = 2, MORE_STYLE = 3;
+	/** Open folds, as "mod id#fold": kept for the session, so a page comes back as it was left. Folded by default. */
+	private static final java.util.Set<String> OPEN_FOLDS = new java.util.HashSet<>();
+	// The folds are rows like options (Tab / arrows reach them, Enter or a click opens them); they store nothing.
+	private final Setting.Action foldAdvanced = new Setting.Action("advanced", "Advanced", "", () -> {});
+	private final Setting.Action foldStyle = new Setting.Action("style", "Style", "", () -> {});
+	private final Setting.Action foldMore = new Setting.Action("more_style", "More style", "", () -> {});
+
+	private boolean isFold(Setting s) {
+		return s == foldAdvanced || s == foldStyle || s == foldMore;
+	}
+
+	private boolean isOpen(Setting.Action fold) {
+		return OPEN_FOLDS.contains(selected.id + "#" + fold.id);
+	}
+
+	private void toggle(Setting.Action fold) {
+		String k = selected.id + "#" + fold.id;
+		if (!OPEN_FOLDS.remove(k)) OPEN_FOLDS.add(k);
+		Ui.sound("press");
+	}
+
+	/** Which part of the selected mod's page an option is on. */
+	private int group(Setting s) {
+		// The mod's HUD elements: itself when it is one, and its indicator (no array: this runs for every row each frame).
+		int g = styleGroup(selected instanceof net.newgen.client.core.HudMod hm ? hm : null, s);
+		if (g < 0) g = styleGroup(selected.hud, s);
+		return g >= 0 ? g : s.advanced ? ADVANCED : OWN;
+	}
+
+	/** STYLE or MORE_STYLE when s is one of h's shared style options (or its Apply to all / Copy from), else -1. */
+	static int styleGroup(net.newgen.client.core.HudMod h, Setting s) {
+		if (h == null) return -1;
+		// The look every element shares, most used first: scale, text, background, border; Apply to all / Copy from.
+		if (s == h.scale || s == h.textColor || s == h.textShadow || s == h.background || s == h.bgColor || s == h.border || s == h.borderColor)
+			return STYLE;
+		if (s == h.labelText || h.style.contains(s)) return MORE_STYLE;
+		if (s instanceof Setting.Action && (s.id.endsWith("apply_all") || s.id.endsWith("copy_from"))) return STYLE;
+		return -1;
+	}
+
+	/** Opens the folds an option is in (a search result inside one). */
+	private void unfold(Setting s) {
+		int g = group(s);
+		if (g == ADVANCED) OPEN_FOLDS.add(selected.id + "#" + foldAdvanced.id);
+		if (g == STYLE || g == MORE_STYLE) OPEN_FOLDS.add(selected.id + "#" + foldStyle.id);
+		if (g == MORE_STYLE) OPEN_FOLDS.add(selected.id + "#" + foldMore.id);
+	}
+
+	/** A fold's arrow: right when closed, down when open (5 units, drawn with fills: no glyph needed). */
+	private static void caret(GuiGraphics g, int x, int y, boolean open, int color) {
+		if (open) {
+			g.fill(x, y + 1, x + 5, y + 2, color);
+			g.fill(x + 1, y + 2, x + 4, y + 3, color);
+			g.fill(x + 2, y + 3, x + 3, y + 4, color);
+		} else {
+			g.fill(x + 1, y, x + 2, y + 5, color);
+			g.fill(x + 2, y + 1, x + 3, y + 4, color);
+			g.fill(x + 3, y + 2, x + 4, y + 3, color);
+		}
 	}
 
 	private static String keyName(Setting.Key key) {
@@ -640,6 +736,7 @@ public class ModsScreen extends Screen {
 
 			List<Cell> cells = cells();
 			content = rowsHeight;
+			List<Setting> focusRows = rowsOf(cells); // once a frame (it was rebuilt for every row drawn)
 			rowGoal = limit(rowGoal, content);
 			int next = limit(Overlay.approach(rowScroll, rowGoal), content);
 			if (rowScroll != next) {
@@ -652,10 +749,25 @@ public class ModsScreen extends Screen {
 			for (Cell cell : cells) {
 				if (cell.y + ROW_H <= viewTop() || cell.y >= viewBottom()) continue;
 
-				if (cell.setting != null) {
+				boolean focused = cell.setting != null && rowMod == selected && rowFocus >= 0 && rowFocus < focusRows.size() && focusRows.get(rowFocus) == cell.setting;
+				if (cell.heading == null) {
 					row(g, cell, hot ? mouseX : -1, mouseY);
-					if (rowMod == selected && rowFocus >= 0 && rowFocus < rows().size() && rows().get(rowFocus) == cell.setting)
-						Ui.ring(g, cell.x - 3, cell.y + 1, cell.w + 6, ROW_IN - 2, Ui.R_SM, Ui.ACCENT);
+					if (focused) Ui.ring(g, cell.x - 3, cell.y + 1, cell.w + 6, ROW_IN - 2, Ui.R_SM, Ui.ACCENT);
+				} else if (cell.setting instanceof Setting.Action fold) {
+					// A fold: arrow, title, how many options it holds, a rule; the whole line opens and closes it.
+					boolean open = isOpen(fold), over = hot && Ui.inside(mouseX, mouseY, cell.x - 3, cell.y, cell.w + 6, HEAD_H);
+					if (over) Ui.round(g, cell.x - 3, cell.y, cell.w + 6, HEAD_H, Ui.R_SM, Ui.HOVER);
+					boolean sub = fold == foldMore;
+					int tx = cell.x + (sub ? SP_M : 0);
+					caret(g, tx, cell.y + 5, open, over ? Ui.TEXT : Ui.DIM);
+					tx += 9;
+					Ui.text(g, cell.heading, tx, cell.y + 4, sub ? Ui.SOFT : Ui.TEXT, Ui.CAPS);
+					tx += Ui.width(cell.heading, Ui.CAPS) + 6;
+					String n = String.valueOf(cell.count);
+					Ui.text(g, n, tx, cell.y + 4, Ui.DIM, Ui.UI);
+					g.fill(tx + Ui.width(n, Ui.UI) + 6, cell.y + 7, cell.x + cell.w, cell.y + 8, FAINT);
+					if (over) tip = Ui.tr(open ? "section.fold.hide" : "section.fold.show");
+					if (focused) Ui.ring(g, cell.x - 3, cell.y, cell.w + 6, HEAD_H, Ui.R_SM, Ui.ACCENT);
 				} else {
 					Ui.text(g, cell.heading, cell.x, cell.y + 4, Ui.TEXT, Ui.CAPS);
 					g.fill(cell.x + Ui.width(cell.heading, Ui.CAPS) + 6, cell.y + 7, cell.x + cell.w, cell.y + 8, FAINT);
@@ -1262,6 +1374,15 @@ public class ModsScreen extends Screen {
 		} else if (inView(my)) {
 			for (Cell cell : cells()) {
 				Setting setting = cell.setting;
+				if (cell.heading != null) {
+					if (left && setting instanceof Setting.Action fold && Ui.inside(mx, my, cell.x - 3, cell.y, cell.w + 6, HEAD_H)) {
+						rowMod = selected;
+						rowFocus = rows().indexOf(fold);
+						toggle(fold);
+						return true; // the rows under it moved: the rest of this list is out of date
+					}
+					continue;
+				}
 				if (setting == null || !Ui.inside(mx, my, cell.x, cell.y, cell.w, ROW_IN)) continue;
 				// The keyboard focus follows the mouse, so Enter acts on the row just clicked.
 				rowMod = selected;
@@ -1803,8 +1924,12 @@ public class ModsScreen extends Screen {
 
 	/** The options a keyboard can reach, in screen order. */
 	private List<Setting> rows() {
+		return rowsOf(cells());
+	}
+
+	private static List<Setting> rowsOf(List<Cell> cells) {
 		List<Setting> out = new ArrayList<>();
-		for (Cell c : cells()) if (c.setting != null) out.add(c.setting);
+		for (Cell c : cells) if (c.setting != null) out.add(c.setting);
 		return out;
 	}
 
@@ -1825,6 +1950,11 @@ public class ModsScreen extends Screen {
 		int dir = Ui.horizontal(key);
 		boolean use = key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER || key == GLFW.GLFW_KEY_SPACE;
 		if (dir == 0 && !use) return false;
+		if (s instanceof Setting.Action fold && isFold(fold)) {
+			// Enter / Space open or close a fold, Right opens it, Left closes it. Not a change to the mod: no save.
+			if (use || dir > 0 != isOpen(fold)) toggle(fold);
+			return true;
+		}
 		if (s instanceof Setting.Bool b) b.value = dir == 0 ? !b.value : dir > 0;
 		// Left / Right one step, with Shift ten (a 0-300 slider took 300 presses).
 		else if (s instanceof Setting.Num n && dir != 0) n.set(n.get() + dir * n.step * (shift ? 10 : 1));

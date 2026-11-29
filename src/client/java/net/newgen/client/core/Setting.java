@@ -10,6 +10,8 @@ import org.lwjgl.glfw.GLFW;
 public abstract class Setting {
 	public final String id;
 	public final String name;
+	/** Rarely needed: the menu shows it in the page's folded Advanced section (see Mod.advanced). Not saved. */
+	public boolean advanced;
 
 	protected Setting(String id, String name) {
 		this.id = id;
