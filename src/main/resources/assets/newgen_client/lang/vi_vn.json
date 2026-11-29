@@ -1267,5 +1267,7 @@
 	"newgen_client.setting.remove_block_shading": "Bỏ bóng trên khối",
 	"newgen_client.tip.lighting.mode": "Sáng tối đa làm mọi khối và sinh vật sáng hoàn toàn ở mọi mức ánh sáng, như hiệu ứng nhìn đêm nhưng không ám màu xanh. Tăng gamma chỉ nâng thanh độ sáng nên chỗ tối vẫn còn bóng.",
 	"newgen_client.tip.lighting.brightness": "Chỉ cho Tăng gamma: sáng hơn thanh độ sáng gốc bao nhiêu.",
-	"newgen_client.tip.lighting.flat_shading": "Chỉ cho Sáng tối đa: tắt bóng mờ ở góc của ánh sáng mượt và làm mọi mặt khối sáng như mặt trên. Các chunk đã tải được dựng lại một lần khi đổi."
+	"newgen_client.tip.lighting.flat_shading": "Chỉ cho Sáng tối đa: tắt bóng mờ ở góc của ánh sáng mượt và làm mọi mặt khối sáng như mặt trên. Các chunk đã tải được dựng lại một lần khi đổi.",
+	"newgen_client.setting.headless_horse": "Ngựa không đầu",
+	"newgen_client.tip.clean_view.headless_mount": "Ở góc nhìn thứ nhất, đầu và cổ của ngựa, lừa, la hay lạc đà bạn cưỡi không được vẽ để không che tầm nhìn. Góc nhìn thứ ba và thú cưỡi của người khác vẫn như cũ."
 }

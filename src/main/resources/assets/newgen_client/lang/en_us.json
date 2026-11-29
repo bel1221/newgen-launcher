@@ -691,5 +691,7 @@
 	"newgen_client.setting.remove_block_shading": "Remove block shading",
 	"newgen_client.tip.lighting.mode": "Fullbright lights every block and mob fully at any light level, like night vision with no blue tint. Gamma boost only raises the brightness slider, so dark places keep their shades.",
 	"newgen_client.tip.lighting.brightness": "Gamma boost only: how far past the vanilla brightness slider to go.",
-	"newgen_client.tip.lighting.flat_shading": "Fullbright only: turns off smooth-lighting shadows in corners and makes every side of a block as bright as the top. Loaded chunks rebuild once when it changes."
+	"newgen_client.tip.lighting.flat_shading": "Fullbright only: turns off smooth-lighting shadows in corners and makes every side of a block as bright as the top. Loaded chunks rebuild once when it changes.",
+	"newgen_client.setting.headless_horse": "Headless horse",
+	"newgen_client.tip.clean_view.headless_mount": "In first person the head and neck of the horse, donkey, mule or camel you ride are not drawn, so they do not block the view. Third person and other players' mounts are unchanged."
 }

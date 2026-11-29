@@ -4,12 +4,15 @@
 	"compatibilityLevel": "JAVA_21",
 	"client": [
 		"AvatarCapeMixin",
+		"CamelModelHeadMixin",
 		"EnchantmentNameMixin",
 		"EnergySwirlLayerMixin",
 		"EntityRenderDispatcherMixin",
+		"EquineModelHeadMixin",
 		"GameRendererViewMixin",
 		"ItemEntityRendererMixin",
-		"LivingEntityEffectsMixin"
+		"LivingEntityEffectsMixin",
+		"MountRenderStateMixin"
 	],
 	"injectors": { "defaultRequire": 0 }
 }
