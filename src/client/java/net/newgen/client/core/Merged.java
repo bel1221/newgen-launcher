@@ -21,10 +21,12 @@ public final class Merged {
 		void apply(JsonObject child, JsonObject parent, JsonObject childSettings, JsonObject parentSettings, boolean childOn, boolean parentOn);
 	}
 
-	private record Row(String parent, String toggle, Rule rule) {
+	private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("newgen_client");
+
+	record Row(String parent, String toggle, Rule rule) {
 	}
 
-	private static final Map<String, Row> ROWS = new LinkedHashMap<>();
+	static final Map<String, Row> ROWS = new LinkedHashMap<>();
 
 	/** child id -> parent id. */
 	public static final Map<String, String> MERGED = new LinkedHashMap<>();
@@ -48,7 +50,7 @@ public final class Merged {
 		// when both were on.
 		add("momentum", "speed", null, (c, p, cs, ps, cOn, pOn) -> {
 			if (!cOn || pOn) return;
-			for (String k : new String[]{"x", "y", "locked", "group"}) if (c.has(k)) p.add(k, c.get(k).deepCopy());
+			copyPlace(c, p);
 			for (var s : cs.entrySet()) if (!s.getKey().equals("ground_speed")) ps.add(s.getKey(), s.getValue().deepCopy());
 			ps.addProperty("speed_measure", !cs.has("ground_speed") || bool(cs, "ground_speed") ? "Horizontal" : "3D");
 			ps.addProperty("speed_unit", "m/s");
@@ -105,30 +107,50 @@ public final class Merged {
 
 	/** Moves every merged mod's entry into its parent; true when the file had any. */
 	public static boolean migrate(JsonObject root) {
+		return migrate(root, ROWS);
+	}
+
+	/**
+	 * Each group is worked out on copies and only written back once its rule has run, so a group that fails keeps
+	 * its old entries as they were (and is tried again next load) while the others still move.
+	 */
+	static boolean migrate(JsonObject root, Map<String, Row> rows) {
 		boolean any = false;
-		for (Map.Entry<String, Row> e : ROWS.entrySet()) {
+		for (Map.Entry<String, Row> e : rows.entrySet()) {
 			String childId = e.getKey();
 			Row row = e.getValue();
-			if (!root.has(childId) || !root.get(childId).isJsonObject()) {
-				root.remove(childId);
+			if (!root.has(childId)) continue;
+			if (!root.get(childId).isJsonObject()) {
+				root.remove(childId); // not an entry at all: nothing to carry over
 				continue;
 			}
-			any = true;
-			JsonObject child = root.getAsJsonObject(childId);
-			root.remove(childId);
-			JsonObject parent = root.has(row.parent) && root.get(row.parent).isJsonObject() ? root.getAsJsonObject(row.parent) : new JsonObject();
-			root.add(row.parent, parent);
-			boolean childOn = bool(child, "enabled"), parentOn = bool(parent, "enabled");
-			JsonObject cs = object(child, "settings"), ps = object(parent, "settings");
-			parent.add("settings", ps);
-			// The child's options: only those the parent lacks (the parent's own value wins a shared id).
-			for (Map.Entry<String, JsonElement> s : cs.entrySet()) if (!ps.has(s.getKey())) ps.add(s.getKey(), s.getValue().deepCopy());
-			if (row.toggle != null) ps.addProperty(row.toggle, childOn);
-			parent.addProperty("enabled", parentOn || childOn);
-			if (row.rule != null) row.rule.apply(child, parent, cs, ps, childOn, parentOn);
-			if (root.has("_menu") && root.get("_menu").isJsonObject()) menu(root.getAsJsonObject("_menu"), childId, row.parent);
+			try {
+				JsonObject child = root.getAsJsonObject(childId).deepCopy();
+				JsonObject parent = root.has(row.parent) && root.get(row.parent).isJsonObject() ? root.getAsJsonObject(row.parent).deepCopy() : new JsonObject();
+				boolean childOn = bool(child, "enabled"), parentOn = bool(parent, "enabled");
+				JsonObject cs = object(child, "settings"), ps = object(parent, "settings");
+				parent.add("settings", ps);
+				// The child's options: only those the parent lacks (the parent's own value wins a shared id).
+				for (Map.Entry<String, JsonElement> s : cs.entrySet()) if (!ps.has(s.getKey())) ps.add(s.getKey(), s.getValue().deepCopy());
+				if (row.toggle != null) ps.addProperty(row.toggle, childOn);
+				parent.addProperty("enabled", parentOn || childOn);
+				if (row.rule != null) row.rule.apply(child, parent, cs, ps, childOn, parentOn);
+				root.add(row.parent, parent);
+				root.remove(childId);
+				any = true;
+				if (root.has("_menu") && root.get("_menu").isJsonObject()) menu(root.getAsJsonObject("_menu"), childId, row.parent);
+			} catch (Exception ex) {
+				LOG.warn("Could not move {} into {}, keeping both entries as they were", childId, row.parent, ex);
+			}
 		}
 		return any;
+	}
+
+	/** Copies a HUD element's place (x, y, locked, group) from one entry to another, only values of the right type. */
+	static void copyPlace(JsonObject from, JsonObject to) {
+		for (String k : new String[]{"x", "y"}) if (from.has(k) && from.get(k).isJsonPrimitive() && from.getAsJsonPrimitive(k).isNumber()) to.add(k, from.get(k).deepCopy());
+		if (from.has("locked") && from.get("locked").isJsonPrimitive() && from.getAsJsonPrimitive("locked").isBoolean()) to.add("locked", from.get("locked").deepCopy());
+		if (from.has("group") && from.get("group").isJsonPrimitive() && from.getAsJsonPrimitive("group").isString()) to.add("group", from.get("group").deepCopy());
 	}
 
 	/**

@@ -400,7 +400,8 @@ public class HubScreen extends Screen {
 
 	private List<Mod> hidden() {
 		List<Mod> out = new java.util.ArrayList<>();
-		for (Mod m : Mods.ALL) if (m instanceof HudMod && !m.enabled) out.add(m);
+		// Off, or on with the element itself switched off (Ping with "Show on HUD" off).
+		for (Mod m : Mods.ALL) if (m instanceof HudMod h && (!m.enabled || !h.visible())) out.add(m);
 		return out;
 	}
 
@@ -428,7 +429,9 @@ public class HubScreen extends Screen {
 		for (int i = 0; i < n; i++) {
 			if (Ui.inside(mx, my, x + 4, y + 22 + i * 16, w - 8, 16)) {
 				remember();
-				list.get(i).enabled = true;
+				Mod picked = list.get(i);
+				picked.enabled = true;
+				if (picked instanceof HudMod h && !h.visible()) h.show();
 				Mods.save();
 				return true;
 			}

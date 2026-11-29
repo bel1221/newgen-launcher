@@ -339,6 +339,51 @@ class MergedTest {
 		assertTrue(h.hide.value, "its own values wait for it to be turned on");
 	}
 
+	// ---- a failing rule, a corrupt entry ----
+
+	@Test
+	void failingRuleKeepsItsGroupAndOthersMove() {
+		java.util.Map<String, Merged.Row> rows = new java.util.LinkedHashMap<>();
+		rows.put("broken_child", new Merged.Row("broken_parent", "t", (c, p, cs, ps, cOn, pOn) -> {
+			throw new IllegalStateException("rule bug");
+		}));
+		rows.putAll(Merged.ROWS);
+		String child = "{\"enabled\":true,\"settings\":{\"a\":1}}", parent = "{\"enabled\":false,\"settings\":{\"b\":2}}";
+		JsonObject root = JsonParser.parseString("{\"broken_child\":" + child + ",\"broken_parent\":" + parent
+				+ ",\"ping_nametags\":{\"enabled\":true},\"_menu\":{\"favourites\":[\"broken_child\"]}}").getAsJsonObject();
+		assertTrue(Merged.migrate(root, rows));
+		assertEquals(JsonParser.parseString(child), root.get("broken_child"), "the failed group's child is untouched");
+		assertEquals(JsonParser.parseString(parent), root.get("broken_parent"), "and so is its parent");
+		assertEquals(arr("broken_child"), root.getAsJsonObject("_menu").get("favourites"));
+		assertFalse(root.has("ping_nametags"), "the other groups still move");
+		assertTrue(root.getAsJsonObject("ping").getAsJsonObject("settings").get("nametags").getAsBoolean());
+	}
+
+	@Test
+	void corruptPlaceIsNotCopied() {
+		JsonObject root = load("{\"speed\":{\"enabled\":false,\"x\":0.25,\"y\":0.3,\"locked\":false,\"group\":\"\"},"
+				+ "\"momentum\":{\"enabled\":true,\"x\":null,\"y\":\"oops\",\"locked\":7,\"group\":[1],\"settings\":{\"scale\":1.5}}}");
+		JsonObject sp = root.getAsJsonObject("speed");
+		assertTrue(sp.get("enabled").getAsBoolean());
+		assertEquals(0.25, sp.get("x").getAsDouble(), 1e-9);
+		assertEquals(0.3, sp.get("y").getAsDouble(), 1e-9);
+		assertFalse(sp.get("locked").getAsBoolean());
+		assertEquals("", sp.get("group").getAsString());
+		assertEquals(1.5, sp.getAsJsonObject("settings").get("scale").getAsDouble(), 1e-9, "the rest still moves");
+		JsonObject ok = load("{\"momentum\":{\"enabled\":true,\"x\":0.7,\"y\":0.1,\"locked\":true,\"group\":\"g\"}}");
+		assertEquals(0.7, ok.getAsJsonObject("speed").get("x").getAsDouble(), 1e-9);
+		assertEquals("g", ok.getAsJsonObject("speed").get("group").getAsString());
+	}
+
+	@Test
+	void pingShowBringsTheHudBack() {
+		PingMod p = roundTrip("{\"ping\":{\"enabled\":true,\"settings\":{\"show_hud\":false}}}", PingMod::new);
+		assertFalse(p.visible());
+		p.show();
+		assertTrue(p.visible());
+		assertTrue(bool(p, "show_hud"));
+	}
+
 	// ---- the menu state ----
 
 	@Test

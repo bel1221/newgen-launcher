@@ -38,6 +38,11 @@ public class PingMod extends ValueHud {
 	}
 
 	@Override
+	public void show() {
+		onHud.value = true;
+	}
+
+	@Override
 	protected double sample(Minecraft mc) {
 		if (mc.player == null || mc.getConnection() == null) return Double.NaN;
 		PlayerInfo info = mc.getConnection().getPlayerInfo(mc.player.getUUID());

@@ -110,6 +110,10 @@ public abstract class HudMod extends Mod {
 		return true;
 	}
 
+	/** Makes a hidden element (visible() false) show again: the HUD editor's add list. Overridden with visible(). */
+	public void show() {
+	}
+
 	/** The colour of the panel behind the element. */
 	public int backgroundColor() {
 		return bgColor.value;
