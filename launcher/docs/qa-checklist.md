@@ -20,7 +20,7 @@ Record PASS/FAIL + evidence (screenshot / log line) per row.
 | 11 | No videos | Rename videos folder away → launcher shows plain background, no crash; rename back |
 | 12 | EN ↔ VI | All text switches, nothing cut off/overlapping (screenshot both) |
 
-Not covered automatically: server offline (needs network block), crash dialog (not built).
+Not covered automatically: server offline (needs network block), the crash panel (needs a game that crashes: it shows the last log lines and an "Open crash reports folder" button).
 
 Cleanup: both `%APPDATA%` folders restored to original names, test data removed,
 videos folder restored, dummy jar gone, settings restored.

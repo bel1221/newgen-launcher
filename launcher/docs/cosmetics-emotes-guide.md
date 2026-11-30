@@ -51,7 +51,7 @@ Notes:
 1. Download the jars above (the **Fabric** files with `1.21.11` in the name, not NeoForge or Paper).
 2. Copy them into `c:\Users\Administrator\server-launcher\server-launcher\mods\`, next to `fabric-api-...jar`.
 3. If you use a sync manifest (`manifestUrl` in `config.json`): add each new jar to the manifest too. Every mod in the manifest must also be in `mods/`, or the launcher treats it as an "added mod" and blocks it.
-4. Rebuild the launcher (`npm run dist` or your Rust build) and ship the new installer.
+4. Rebuild the installer (`cargo packager --release` in `launcher`, see the README) and ship it.
 5. On PLAY, the launcher copies the new jars into `%APPDATA%\.myserver-launcher\mods`. Players don't do anything.
 
 ### 2.4 Step by step: server side (Paper)

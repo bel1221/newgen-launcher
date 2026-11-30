@@ -1,7 +1,7 @@
 # Newgen Launcher UI spec v3 (Freya 0.5.4, OneLauncher look)
 
 ## Global
-- Window 1280×720 logical, fixed; all sizes px. Font `DEFAULT_FONT` (Be Vietnam Pro, full Vietnamese coverage; Poppins lacked ơ ư ạ ế …, which fell back to another font); log uses `MONO_FONT` (JetBrains Mono).
+- Window 1280×720 logical by default, with a Fullscreen toggle (remembered in settings); all sizes px, laid out for 1280×720. Font `DEFAULT_FONT` (Be Vietnam Pro, full Vietnamese coverage; Poppins lacked ơ ư ạ ế …, which fell back to another font); log uses `MONO_FONT` (JetBrains Mono).
 - Colors from `ui::theme`; `a(c, n)` = `with_alpha(c, n)`. Accent `brand()` only on the one filled button, focus, the active log toggle and progress.
 - **Edges:** one content line at x 48 and x 1232 for everything: navbar, hero, login card, news, log panel, version text.
 - **Radius scale (3 steps):** 8 = inputs, Medium/Icon buttons, name pill; 12 = cards, panels, error box, log panel, Play and Game log buttons; 16 = login card. Nothing else.
