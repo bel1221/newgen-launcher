@@ -35,10 +35,6 @@ import org.lwjgl.glfw.GLFW;
  * Everything is drawn by hand; the x/y helpers are shared by drawing and clicking so the two never disagree.
  */
 public class ModsScreen extends Screen {
-	/** Quick colours: a click on a colour swatch steps through these. */
-	private static final int[] PALETTE = {
-			0xFFFFFF, 0xAAAAAA, 0x000000, 0xFF5555, 0xFFAA00, 0xFFFF55,
-			0x55FF55, 0x55FFFF, 0x5599FF, 0xAA55FF, 0xFF77CC};
 	/** The categories (Mod.category values) and their icons. */
 	private static final String[] TABS = {"All", "HUD", "Visual", "Controls", "Utility", "Favourites", "Hidden"};
 	private static final int[] TAB_ICONS = {Ui.I_GRID, Ui.I_LAYOUT, Ui.I_EYE, Ui.I_MOUSE, Ui.I_SLIDERS, Ui.I_STAR, Ui.I_HIDDEN};
@@ -57,11 +53,10 @@ public class ModsScreen extends Screen {
 	private static final int TOAST_H = 32, SIDE_W = 92, SIDE_ROW = 18, GAP = SP_S, HEAD_H = 16;
 	/** An option row: a 22-unit slot (room between switches), its contents laid out in the middle 20 (ROW_IN). */
 	private static final int ROW_H = 24, ROW_IN = 20;
-	/** A card: icon and name (TOP_H), then the Options strip and the Enabled/Disabled strip (STRIP each). */
-	private static final int TOP_H = 38, STRIP = 14, CARD_H = 56, RESULT_H = 16;
+	private static final int CARD_H = 56, RESULT_H = 16;
 	private static final int PILL_W = 20, SWATCH = 10, HEX_W = 80, BUTTON_H = 14, COLUMN_GAP = SP_XL;
-	/** FAINT is for dividing lines and the scroll track, STRIP_BG under a card's Options strip. */
-	private static final int FAINT = 0x18FFFFFF, STRIP_BG = 0x14000000;
+	/** FAINT is for dividing lines and the scroll track. */
+	private static final int FAINT = 0x18FFFFFF;
 
 	private static int tab;           // static: coming back from the Right Shift screen lands on the same category
 	private static int state;         // 0 all, 1 on, 2 off
@@ -1311,7 +1306,6 @@ public class ModsScreen extends Screen {
 		return net.minecraft.client.resources.language.I18n.exists(key) ? net.minecraft.client.resources.language.I18n.get(key) : null;
 	}
 
-	/** A card: the category icon and the name, then an Options strip with a gear, then the Enabled / Disabled strip. */
 	/** Where a card's switch sits (centred under the name) and its star (top right). */
 	private int switchX(int x) {
 		return x + (cardW() - PILL_W) / 2;

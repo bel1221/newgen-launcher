@@ -235,11 +235,6 @@ public final class Ui {
 		slice(g, RING, x, y, w, h, r, color, true);
 	}
 
-	/** round() with square top corners: the strip that closes a card. */
-	public static void roundBottom(GuiGraphics g, int x, int y, int w, int h, int r, int color) {
-		slice(g, ROUND, x, y, w, h, r, color, false);
-	}
-
 	private static void slice(GuiGraphics g, Identifier texture, int x, int y, int w, int h, int r, int color) {
 		slice(g, texture, x, y, w, h, r, color, true);
 	}
