@@ -37,24 +37,76 @@ public final class Profiles {
 		public String name;
 		public int icon;
 		public boolean favourite;
+		/** Shipped with the mod (NewGen Default): read-only, it can be used and duplicated but not renamed or deleted. */
+		public final boolean builtin;
 
 		Profile(String id, String name, int icon, boolean favourite) {
+			this(id, name, icon, favourite, false);
+		}
+
+		Profile(String id, String name, int icon, boolean favourite, boolean builtin) {
 			this.id = id;
 			this.name = name;
 			this.icon = icon;
 			this.favourite = favourite;
+			this.builtin = builtin;
 		}
 	}
 
 	private static final Logger LOG = LoggerFactory.getLogger("newgen_client");
-	private static final Path DIR = FabricLoader.getInstance().getConfigDir().resolve("newgen_profiles");
-	private static final Path INDEX = DIR.resolve("profiles.json");
-	private static final String KEYS = "_vanilla_keys", MAGIC = "newgen-profile:";
+	private static Path DIR;
+
+	static final String KEYS = "_vanilla_keys";
+	private static final String MAGIC = "newgen-profile:";
+	/** The built-in profile: its data is the bundled file, never a file in newgen_profiles/ ("@" is never in a made id). */
+	public static final String BUILTIN_ID = "@newgen_default";
+	private static final String BUNDLED = "/assets/newgen_client/default_profile.json";
+	private static JsonObject bundled;
 
 	public static final List<Profile> ALL = new ArrayList<>();
 	private static String active;
 
 	private Profiles() {
+	}
+
+	private static Path dir() {
+		if (DIR == null) DIR = FabricLoader.getInstance().getConfigDir().resolve("newgen_profiles");
+		return DIR;
+	}
+
+	private static Path index() {
+		return dir().resolve("profiles.json");
+	}
+
+	/** Tests: the config folder to use instead of the game's. */
+	static void useConfigDir(Path configDir) {
+		DIR = configDir.resolve("newgen_profiles");
+		ALL.clear();
+		active = null;
+	}
+
+	/**
+	 * The bundled NewGen Default profile's data (mods, "_menu" and "_vanilla_keys"), a fresh copy each call; null when
+	 * the file is missing or broken (then the code defaults are used).
+	 */
+	public static JsonObject bundledData() {
+		if (bundled == null) {
+			try (var in = Profiles.class.getResourceAsStream(BUNDLED)) {
+				if (in == null) return null;
+				JsonObject o = JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
+				bundled = o.getAsJsonObject("data");
+			} catch (Exception e) {
+				LOG.warn("Could not read the bundled default profile", e);
+				return null;
+			}
+			if (bundled == null) return null;
+		}
+		return bundled.deepCopy();
+	}
+
+	public static Profile builtin() {
+		for (Profile p : ALL) if (p.builtin) return p;
+		return null;
 	}
 
 	public static Profile active() {
@@ -65,25 +117,30 @@ public final class Profiles {
 	/** Reads profiles.json; called after Mods.load(). */
 	public static void load() {
 		ALL.clear();
+		boolean builtinStar = false;
 		try {
-			if (Files.exists(INDEX)) {
-				JsonObject o = JsonParser.parseString(Files.readString(INDEX)).getAsJsonObject();
+			if (Files.exists(index())) {
+				JsonObject o = JsonParser.parseString(Files.readString(index())).getAsJsonObject();
 				for (var e : o.getAsJsonArray("profiles")) {
 					JsonObject p = e.getAsJsonObject();
+					if (p.get("id").getAsString().equals(BUILTIN_ID)) continue;
 					ALL.add(new Profile(p.get("id").getAsString(), p.get("name").getAsString(),
 							p.has("icon") ? p.get("icon").getAsInt() : 0, p.has("favourite") && p.get("favourite").getAsBoolean()));
 				}
 				active = o.has("active") ? o.get("active").getAsString() : null;
+				builtinStar = o.has("builtin_favourite") && o.get("builtin_favourite").getAsBoolean();
 			}
 		} catch (Exception e) {
-			LOG.warn("Could not read {}, starting with one profile", INDEX, e);
+			LOG.warn("Could not read {}, starting with one profile", index(), e);
 			ALL.clear();
 		}
 		if (ALL.isEmpty()) {
 			ALL.add(new Profile("default", "Default", 0, false));
-			active = "default";
+			if (!BUILTIN_ID.equals(active)) active = "default";
 			saveIndex();
 		}
+		// Every player, new or not, can switch to the shipped default; it is not kept in profiles.json's list.
+		if (bundledData() != null) ALL.add(new Profile(BUILTIN_ID, "NewGen Default", 0, builtinStar, true));
 		if (active() != null) active = active().id;
 	}
 
@@ -92,6 +149,10 @@ public final class Profiles {
 		o.addProperty("active", active);
 		JsonArray list = new JsonArray();
 		for (Profile p : ALL) {
+			if (p.builtin) {
+				o.addProperty("builtin_favourite", p.favourite);
+				continue;
+			}
 			JsonObject j = new JsonObject();
 			j.addProperty("id", p.id);
 			j.addProperty("name", p.name);
@@ -100,7 +161,7 @@ public final class Profiles {
 			list.add(j);
 		}
 		o.add("profiles", list);
-		write(INDEX, o);
+		write(index(), o);
 	}
 
 	public static void changed() {
@@ -119,7 +180,7 @@ public final class Profiles {
 	}
 
 	private static Path fileOf(Profile p) {
-		return DIR.resolve(p.id + ".json");
+		return dir().resolve(p.id + ".json");
 	}
 
 	/** The running state as a profile: the mods' config plus the game's key bindings. */
@@ -137,8 +198,12 @@ public final class Profiles {
 		return o;
 	}
 
-	/** Profile data (its file, or for the active one the running state). */
+	/** Profile data (its file, or for the active one the running state; the built-in one is always the bundled file). */
 	private static JsonObject data(Profile p) {
+		if (p.builtin) {
+			JsonObject b = bundledData();
+			return b != null ? b : new JsonObject();
+		}
 		if (p.id.equals(active)) return current();
 		try {
 			return JsonParser.parseString(Files.readString(fileOf(p))).getAsJsonObject();
@@ -151,7 +216,8 @@ public final class Profiles {
 	public static void switchTo(Profile p) {
 		if (p.id.equals(active)) return;
 		Profile old = active();
-		if (old != null) write(fileOf(old), current());
+		// The built-in profile is read-only: what changed while it was in use is not written back into it.
+		if (old != null && !old.builtin) write(fileOf(old), current());
 		JsonObject next = data(p);
 		JsonObject keys = next.has(KEYS) && next.get(KEYS).isJsonObject() ? next.getAsJsonObject(KEYS) : null;
 		next.remove(KEYS);
@@ -159,19 +225,31 @@ public final class Profiles {
 		active = p.id;
 		saveIndex();
 		Mods.reload();
-		if (keys != null) {
-			Minecraft mc = Minecraft.getInstance();
-			for (KeyMapping km : mc.options.keyMappings) {
-				if (!keys.has(km.getName())) continue;
-				try {
-					km.setKey(InputConstants.getKey(keys.get(km.getName()).getAsString()));
-				} catch (Exception e) {
-					// an unknown key name: keep the current binding
-				}
+		if (keys != null) applyKeys(keys);
+	}
+
+	/** A profile's "_vanilla_keys" onto the game's key bindings (vanilla and mods), saved to options.txt. */
+	private static void applyKeys(JsonObject keys) {
+		Minecraft mc = Minecraft.getInstance();
+		for (KeyMapping km : mc.options.keyMappings) {
+			if (!keys.has(km.getName())) continue;
+			try {
+				km.setKey(InputConstants.getKey(keys.get(km.getName()).getAsString()));
+			} catch (Exception e) {
+				// an unknown key name: keep the current binding
 			}
-			KeyMapping.resetMapping();
-			mc.options.save();
 		}
+		KeyMapping.resetMapping();
+		mc.options.save();
+	}
+
+	/**
+	 * First launch only (no config yet, so Mods.load took the bundled default): its game keys, once. Called when the
+	 * client has started, after every mod has registered its keys and options.txt was read.
+	 */
+	public static void applyFirstRunKeys() {
+		JsonObject keys = Mods.takeFirstRunKeys();
+		if (keys != null) applyKeys(keys);
 	}
 
 	private static String newId(String name) {
@@ -215,11 +293,24 @@ public final class Profiles {
 	}
 
 	public static Profile duplicate(Profile p) {
-		return add(p.name, p.icon, data(p));
+		return duplicate(p, p.name);
+	}
+
+	/** A copy under a given name (the built-in profile's copy takes its name in the player's language). */
+	public static Profile duplicate(Profile p, String name) {
+		return add(name, p.icon, data(p));
+	}
+
+	/** Not the built-in one, not the one in use, and never the last of the player's own. */
+	public static boolean canDelete(Profile p) {
+		if (p.builtin || p.id.equals(active)) return false;
+		int own = 0;
+		for (Profile q : ALL) if (!q.builtin) own++;
+		return own > 1;
 	}
 
 	public static void delete(Profile p) {
-		if (p.id.equals(active) || ALL.size() <= 1) return;
+		if (!canDelete(p)) return;
 		ALL.remove(p);
 		try {
 			Files.deleteIfExists(fileOf(p));

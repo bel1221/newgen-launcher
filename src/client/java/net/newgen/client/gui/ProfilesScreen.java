@@ -151,9 +151,16 @@ public class ProfilesScreen extends Screen {
 				if (selectAll) Ui.selection(g, nx, y + 7, Ui.width(shown, Ui.UI));
 				Ui.text(g, shown, nx, y + 7, Ui.TEXT, Ui.UI);
 			} else {
-				String name = Ui.fit(p.name, nameEnd - nx, Ui.CAPS, false);
+				String name = Ui.fit(label(p), nameEnd - nx, Ui.CAPS, false);
 				Ui.text(g, name, nx, y + 7, on ? Ui.TEXT : Ui.SOFT, Ui.CAPS);
-				if (on) Ui.text(g, Ui.tr("profiles.active"), nx + Ui.width(name, Ui.CAPS) + 8, y + 7, Ui.DIM, Ui.UI);
+				int tx = nx + Ui.width(name, Ui.CAPS) + 8;
+				if (p.builtin) {
+					String tag = Ui.tr("profiles.builtin");
+					Ui.text(g, tag, tx, y + 7, Ui.DIM, Ui.UI);
+					if (Ui.inside(mx, mouseY, nx, y + 3, tx + Ui.width(tag, Ui.UI) - nx, 16)) tip = Ui.tr("profiles.builtin.tip");
+					tx += Ui.width(tag, Ui.UI) + 8;
+				}
+				if (on) Ui.text(g, Ui.tr("profiles.active"), tx, y + 7, Ui.DIM, Ui.UI);
 			}
 			int sx = useX() - 4 - 16;
 			boolean starHot = Ui.inside(mx, mouseY, sx, y + 3, 16, 16);
@@ -187,7 +194,7 @@ public class ProfilesScreen extends Screen {
 		int[] icons = {Ui.I_PLUS, Ui.I_SLIDERS, Ui.I_COPY, Ui.I_DOWNLOAD, Ui.I_CLOSE};
 		for (int i = 0; i < MENU.length; i++) {
 			int ry = y + 2 + i * MENU_ROW;
-			boolean off = i == 4 && (menuFor == Profiles.active() || Profiles.ALL.size() <= 1);
+			boolean off = i == 4 && !Profiles.canDelete(menuFor) || i == 1 && menuFor.builtin;
 			if (!off && Ui.inside(mouseX, mouseY, x + 2, ry, MENU_W - 4, MENU_ROW)) Ui.round(g, x + 2, ry, MENU_W - 4, MENU_ROW, Ui.R_SM, Ui.HOVER);
 			Ui.glyph(g, icons[i], x + 7, ry + 3, 8, off ? Ui.DIM : Ui.SOFT);
 			Ui.text(g, Ui.tr(MENU[i]), x + 20, ry + 4, off ? Ui.DIM : Ui.TEXT, Ui.UI);
@@ -202,17 +209,17 @@ public class ProfilesScreen extends Screen {
 			if (!Ui.inside(mx, my, x + 2, y + 2 + i * MENU_ROW, MENU_W - 4, MENU_ROW)) continue;
 			switch (i) {
 				case 0 -> {
-					Profile copy = Profiles.duplicate(p);
+					Profile copy = Profiles.duplicate(p, label(p));
 					Overlay.toast(Ui.trf("toast.profile_added", copy.name), null);
 				}
 				case 1 -> startRename(p);
 				case 2 -> {
 					minecraft.keyboardHandler.setClipboard(Profiles.toText(p));
-					Overlay.toast(Ui.trf("toast.profile_copied", p.name), null);
+					Overlay.toast(Ui.trf("toast.profile_copied", label(p)), null);
 				}
 				case 3 -> saveFile(p);
 				default -> {
-					if (p == Profiles.active() || Profiles.ALL.size() <= 1) return;
+					if (!Profiles.canDelete(p)) return;
 					Overlay.confirm(Ui.trf("confirm.profile_delete", p.name), Ui.tr("profiles.delete"), () -> {
 						com.google.gson.JsonObject data = Profiles.snapshot(p);
 						int at = Profiles.ALL.indexOf(p);
@@ -224,7 +231,13 @@ public class ProfilesScreen extends Screen {
 		}
 	}
 
+	/** The name shown: the built-in profile's is in the player's language. */
+	static String label(Profile p) {
+		return p.builtin ? Ui.tr("profiles.builtin_name") : p.name;
+	}
+
 	private void startRename(Profile p) {
+		if (p.builtin) return; // read-only
 		renaming = p;
 		nameText = p.name;
 		selectAll = true;
@@ -243,12 +256,12 @@ public class ProfilesScreen extends Screen {
 	/** The system's save / open dialogs run on their own thread (they block); the result comes back on the game thread. */
 	private static void saveFile(Profile p) {
 		Thread t = new Thread(() -> {
-			String path = org.lwjgl.util.tinyfd.TinyFileDialogs.tinyfd_saveFileDialog(Ui.tr("profiles.save_file"), p.name + ".zip", null, null);
+			String path = org.lwjgl.util.tinyfd.TinyFileDialogs.tinyfd_saveFileDialog(Ui.tr("profiles.save_file"), label(p) + ".zip", null, null);
 			if (path == null) return;
 			Minecraft.getInstance().execute(() -> {
 				try {
 					Profiles.toZip(p, Path.of(path.endsWith(".zip") ? path : path + ".zip"));
-					Overlay.toast(Ui.trf("toast.profile_saved", p.name), null);
+					Overlay.toast(Ui.trf("toast.profile_saved", label(p)), null);
 				} catch (Exception e) {
 					Overlay.toast(Ui.tr("toast.profile_failed"), null);
 				}
@@ -285,7 +298,7 @@ public class ProfilesScreen extends Screen {
 	private void use(Profile p) {
 		Profile before = Profiles.active();
 		Profiles.switchTo(p);
-		Overlay.toast(Ui.trf("toast.profile_switched", p.name), before == null ? null : () -> Profiles.switchTo(before));
+		Overlay.toast(Ui.trf("toast.profile_switched", label(p)), before == null ? null : () -> Profiles.switchTo(before));
 	}
 
 	@Override
@@ -335,7 +348,7 @@ public class ProfilesScreen extends Screen {
 				menuFor = p;
 				menuX = (int) mx;
 				menuY = (int) my;
-			} else if (Ui.inside(mx, my, x + 8, y + 3, 16, 16)) {
+			} else if (!p.builtin && Ui.inside(mx, my, x + 8, y + 3, 16, 16)) {
 				p.icon = Math.floorMod(p.icon + 1, ICONS.length);
 				Profiles.changed();
 			} else if (Ui.inside(mx, my, sx, y + 3, 16, 16)) {
