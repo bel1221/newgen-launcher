@@ -39,3 +39,6 @@ replay_*.log
 *.hprof
 *.jfr
 run.log
+
+# game logs written by the build/run
+logs/
