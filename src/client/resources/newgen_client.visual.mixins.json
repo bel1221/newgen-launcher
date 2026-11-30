@@ -8,6 +8,8 @@
 		"OptionsAccessor",
 		"ScreenBlurMixin",
 		"EntityHitboxDebugRendererMixin",
+		"ChunkBorderRendererMixin",
+		"KeyboardHandlerF3Mixin",
 		"EquipmentLayerRendererMixin",
 		"GuiRenderStateAccessor",
 		"ClientLevelMixin",

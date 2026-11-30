@@ -18,9 +18,17 @@ public class ChunkBordersMod extends Mod {
 		super("chunk_borders", "Chunk Borders", "Outlines the chunk you stand in");
 	}
 
+	/** Shown at launch; F3+G hides and shows it (KeyboardHandlerF3Mixin). Vanilla's borders are off while this is on. */
+	private final F3Toggle f3g = new F3Toggle();
+
+	/** F3+G was pressed while the mod is on. Returns whether the borders now show. */
+	public boolean pressF3G() {
+		return f3g.press(false);
+	}
+
 	/** Called once per frame while the level is drawn. */
 	public void emit(Minecraft mc, Entity camera) {
-		if (!enabled) return;
+		if (!enabled || !f3g.visible(false)) return;
 		int x0 = camera.chunkPosition().getMinBlockX(), z0 = camera.chunkPosition().getMinBlockZ();
 		int minY = mc.level.getMinY(), maxY = mc.level.getMaxY() + 1;
 		int c = color.value;
