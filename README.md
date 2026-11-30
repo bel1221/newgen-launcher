@@ -32,8 +32,8 @@ The installer lands in `dist\` (not committed), renamed to `Newgen Launcher Setu
 | Path | What it is |
 |---|---|
 | `config.json` | Server address, Minecraft and Fabric versions, account API and file-list addresses, RAM, links, the player-count address (`statusUrl`) and the tagline (`tagline`, in English and Vietnamese). It is built into the launcher. |
-| `mods/` | The client mods shipped with the launcher (not in git). Anything else in the player's mods folder blocks Play, except the `downloadedMods` below. |
-| `config.json` → `downloadedMods` | Mods whose licences forbid rehosting (EntityCulling, fzzy_config, and Particle Core, which needs fzzy_config). On Play the launcher downloads each pinned file from `cdn.modrinth.com` into the game's `mods\`, checks its sha512 (3 tries), and starts without it if that fails. A mod dropped from the list is removed (`launcher/src/downloads.rs`; record in `Newgen Launcher\downloaded-mods.json`). |
+| `mods/` | The jars that can't be downloaded, shipped with the launcher (not in git): `newgen-client` and `Newgen-Addons`. Anything else in the player's mods folder blocks Play, except the `downloadedMods` below. |
+| `config.json` → `downloadedMods` | Every public mod (34 jars, ~101 MB: Fabric API, Sodium, Iris, Polydium, OneConfig, the performance mods, EntityCulling, fzzy_config, Voice Chat, …). On Play the launcher downloads each pinned file from `cdn.modrinth.com` into the game's `mods`, 3 at a time, checks its sha512 (3 tries), and shows MB done / total. The time budget is 60 s + the list at 256 KiB/s. An entry with `"required": true` (Fabric API, Sodium, Kotlin, YACL, Cloth Config, OneConfig, polycompose, Polydium) that can't be downloaded stops Play with "Couldn't download required game files"; an optional one is skipped (with any entry that `requires` it). A mod dropped from the list is removed (`launcher/src/downloads.rs`; record in `Newgen Launcherdownloaded-mods.json`). |
 | `licenses/` | Licence texts of every bundled and downloaded mod (one folder per mod id, `SOURCES.txt` says where each came from). Installed next to `mods\`; see `ATTRIBUTION.md`. Check a pack with `company\tools\licence-check.ps1`. |
 | `manifest.example.json` | An example of the file list the launcher syncs (`manifestUrl`). |
 | `launcher/src/` | The launcher code: `game.rs` (launch, on OneLauncher's core), `sync.rs`, `mods.rs`, `auth.rs`, `status.rs`, `video.rs`, `burst.rs`, `i18n.rs` (English and Vietnamese), `ui/` (screens) |
@@ -63,7 +63,7 @@ $env:NEWGEN_DATA_ROOT = "C:\qa-root"; $env:NEWGEN_BUNDLED_MODS = "C:\qa-root\bun
 Log in ──► POST {apiBaseUrl}/launcher/login                 (offline dev mode if apiBaseUrl is empty)
 Play   ──► sync files from manifestUrl                       (skipped if empty)
        ──► install bundled mods, refuse added mods
-       ──► download downloadedMods from Modrinth, sha512-checked   (never blocks Play)
+       ──► download downloadedMods from Modrinth, sha512-checked   (a failed required one stops Play)
        ──► POST {apiBaseUrl}/launcher/join-token             (one-time token)
        ──► write <game dir>/config/launcher-auth.json         (the client mod reads and deletes it)
        ──► download Java / Minecraft / Fabric if needed, start the game with --quickPlayMultiplayer
