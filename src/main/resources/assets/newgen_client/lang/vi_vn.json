@@ -668,8 +668,6 @@
 	"newgen_client.toggle_sneak.sprint_toggled": "[Đang chạy (Bật)]",
 	"newgen_client.toggle_sneak.sprint_held": "[Đang chạy (Giữ phím)]",
 	"newgen_client.toggle_sneak.sprint_vanilla": "[Đang chạy (Gốc)]",
-	"newgen_client.toggle_sneak.sneak_toggled": "[Đang ngồi (Bật)]",
-	"newgen_client.toggle_sneak.sneak_held": "[Đang ngồi (Giữ phím)]",
 	"newgen_client.waypoints.list_title": "Điểm đánh dấu",
 	"newgen_client.waypoints.delete": "Xóa",
 	"newgen_client.waypoints.empty": "Chưa có điểm đánh dấu nào ở thế giới này",

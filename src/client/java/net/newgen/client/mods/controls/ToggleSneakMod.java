@@ -48,8 +48,6 @@ public class ToggleSneakMod extends Mod {
 		if (sprint) out.add(tr("sprint_toggled", "[Sprinting (Toggled)]", null));
 		else if (mc.options.keySprint.isDown()) out.add(tr("sprint_held", "[Sprinting (Key Held)]", null));
 		else if (mc.player.isSprinting()) out.add(tr("sprint_vanilla", "[Sprinting (Vanilla)]", null));
-		if (sneak) out.add(tr("sneak_toggled", "[Sneaking (Toggled)]", null));
-		else if (mc.options.keyShift.isDown()) out.add(tr("sneak_held", "[Sneaking (Key Held)]", null));
 		return out;
 	}
 

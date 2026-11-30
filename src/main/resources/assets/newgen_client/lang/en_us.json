@@ -284,8 +284,6 @@
 	"newgen_client.toggle_sneak.sprint_toggled": "[Sprinting (Toggled)]",
 	"newgen_client.toggle_sneak.sprint_held": "[Sprinting (Key Held)]",
 	"newgen_client.toggle_sneak.sprint_vanilla": "[Sprinting (Vanilla)]",
-	"newgen_client.toggle_sneak.sneak_toggled": "[Sneaking (Toggled)]",
-	"newgen_client.toggle_sneak.sneak_held": "[Sneaking (Key Held)]",
 	"newgen_client.waypoints.list_title": "Waypoints",
 	"newgen_client.waypoints.delete": "Delete",
 	"newgen_client.waypoints.empty": "No waypoints in this world yet",
