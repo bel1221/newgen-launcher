@@ -10,14 +10,14 @@ The client mod for the **NewGen** Minecraft server ([newgenmc.net](https://newge
 
 ## Features
 
-Everything lives in one in-game menu (**Right Shift** by default, rebindable). The client registers **137 mods** in four categories:
+Everything lives in one in-game menu (**Right Shift** by default, rebindable). The client registers **127 mods** (128 with Animatium installed) in four categories:
 
 | Category | Mods | Examples |
 |---|---|---|
-| HUD | 70 | FPS, CPS, coordinates, keystrokes, mouse strokes, armor status, potion effects, ping, TPS, clock, combo, reach display, cooldowns, media player (what's playing on your PC), and restylable vanilla parts (hotbar, health/hunger/XP bars, scoreboard, tab list, boss bar, titles) |
-| Visual | 35 | Zoom, FOV, block outline, crosshair, hit color, hitboxes, fog, time and weather changer, particle changer, nametags, shiny pots, glint colorizer, menu blur, **Theme**, and **Legacy Animations** (shown only when Animatium is installed) |
-| Utility | 23 | Chat tweaks, waypoints, shulker preview, slot locking and binding, drop protection, inventory tweaks, screenshot manager, pack organizer, sound volumes, unfocused FPS limits, kill sounds |
-| Controls | 8 | Freelook, snaplook, toggle sneak/sprint, auto-text hotkeys and actions, hotbar tweaks, **Emotes** |
+| HUD | 69 | FPS, CPS, coordinates, keystrokes, mouse strokes, armor status, potion effects, ping, TPS, clock, combo, reach display, cooldowns, media player (what's playing on your PC), and restylable vanilla parts (hotbar, health/hunger/XP bars, scoreboard, tab list, boss bar, titles) |
+| Visual | 32 | Zoom, FOV, block outline, crosshair, hit color, hitboxes, fog, time and weather changer, particle changer, nametags, glint colorizer (also on potions), menu blur, **Theme**, and **Legacy Animations** (shown only when Animatium is installed) |
+| Utility | 20 | Chat tweaks, waypoints, shulker preview, slot locking and binding, drop protection, inventory tweaks, screenshots (with a screenshot manager), pack organizer, sound volumes, unfocused FPS limits, kill sounds |
+| Controls | 6 | Freelook, snaplook, toggle sneak/sprint, auto-text hotkeys, **Emotes** |
 
 Around the mods:
 
