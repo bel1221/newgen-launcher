@@ -52,6 +52,9 @@ public class NewgenClient implements ClientModInitializer {
 		net.newgen.client.mods.utility.UtilityMods.register();
 		Mods.load();
 		net.newgen.client.core.Profiles.load();
+		// First launch: the bundled default's game keys, once every mod's keys exist and options.txt was read.
+		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STARTED.register(
+				mc -> net.newgen.client.core.Profiles.applyFirstRunKeys());
 		// Cached menu labels are dropped after every resource reload.
 		net.fabricmc.fabric.api.resource.v1.ResourceLoader.get(net.minecraft.server.packs.PackType.CLIENT_RESOURCES).registerReloader(
 				Identifier.fromNamespaceAndPath(ID, "menu_labels"),

@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.fabricmc.loader.api.FabricLoader;
@@ -19,7 +20,7 @@ public final class Mods {
 	public static final List<Mod> ALL = new ArrayList<>();
 
 	private static final Logger LOG = LoggerFactory.getLogger("newgen_client");
-	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("newgen_client.json");
+	private static Path FILE;
 
 	private Mods() {
 	}
@@ -154,7 +155,7 @@ public final class Mods {
 			for (var e : m.getAsJsonObject("changed").entrySet()) changedAt.put(e.getKey(), e.getValue().getAsLong());
 			for (var e : m.getAsJsonObject("toggle_keys").entrySet()) toggleKeys.put(e.getKey(), e.getValue().getAsInt());
 		} catch (Exception e) {
-			LOG.warn("Bad menu state in {}, keeping what was read", FILE);
+			LOG.warn("Bad menu state in {}, keeping what was read", file());
 		}
 	}
 
@@ -209,7 +210,24 @@ public final class Mods {
 
 	/** The config file of the running state (profiles copy it in and out). */
 	public static Path file() {
+		if (FILE == null) FILE = FabricLoader.getInstance().getConfigDir().resolve("newgen_client.json");
 		return FILE;
+	}
+
+	/** Tests: the config folder to use instead of the game's. */
+	static void useConfigDir(Path dir) {
+		FILE = dir.resolve("newgen_client.json");
+		firstRunKeys = null;
+	}
+
+	/** The bundled profile's game keys, taken on a first launch; applied once the game's keys exist (Profiles). */
+	private static JsonObject firstRunKeys;
+
+	/** The first-launch keys, once: null afterwards and on every launch with a config. */
+	public static JsonObject takeFirstRunKeys() {
+		JsonObject k = firstRunKeys;
+		firstRunKeys = null;
+		return k;
 	}
 
 	public static void load() {
@@ -221,20 +239,35 @@ public final class Mods {
 				for (Setting s : mod.settings) s.def = s.toJson();
 			}
 		}
-		if (!Files.exists(FILE)) {
-			firstRun();
-			readMeta(null);
-			save(); // written now, so the preset applies once; if the folder is not writable it is simply the default each launch
-			return;
-		}
 		JsonObject root;
+		if (!Files.exists(file())) {
+			// A fresh player: the bundled NewGen Default profile, read like a saved config (so it goes through the
+			// migration below and its ids stay right in later versions), then saved as the player's own config.
+			root = Profiles.bundledData();
+			if (root == null) {
+				firstRun();
+				readMeta(null);
+				save(); // written now, so the preset applies once; if the folder is not writable it is simply the default each launch
+				return;
+			}
+			JsonElement keys = root.remove(Profiles.KEYS);
+			firstRunKeys = keys != null && keys.isJsonObject() ? keys.getAsJsonObject() : null;
+			apply(root);
+			save();
+			return;
+		}
 		try {
-			root = JsonParser.parseString(Files.readString(FILE)).getAsJsonObject();
+			root = JsonParser.parseString(Files.readString(file())).getAsJsonObject();
 		} catch (Exception e) {
-			LOG.warn("Could not read {}, using defaults", FILE, e);
+			LOG.warn("Could not read {}, using defaults", file(), e);
 			readMeta(null);
 			return;
 		}
+		apply(root);
+	}
+
+	/** A saved state (the config file, or the bundled default) into the mods and the menu state. */
+	private static void apply(JsonObject root) {
 		// Mods folded into another one: their entries move into the parent first, so nothing of them is lost.
 		Merged.migrate(root);
 		for (Mod mod : ALL) {
@@ -308,12 +341,12 @@ public final class Mods {
 	private static void writeFile(JsonObject root) {
 		try {
 			// Write to a temp file first so a crash mid-write cannot destroy the old config.
-			Path tmp = FILE.resolveSibling(FILE.getFileName() + ".tmp");
-			Files.createDirectories(FILE.getParent());
+			Path tmp = file().resolveSibling(file().getFileName() + ".tmp");
+			Files.createDirectories(file().getParent());
 			Files.writeString(tmp, new GsonBuilder().setPrettyPrinting().create().toJson(root));
-			Files.move(tmp, FILE, StandardCopyOption.REPLACE_EXISTING);
+			Files.move(tmp, file(), StandardCopyOption.REPLACE_EXISTING);
 		} catch (IOException e) {
-			LOG.error("Could not save {}", FILE, e);
+			LOG.error("Could not save {}", file(), e);
 		}
 	}
 
