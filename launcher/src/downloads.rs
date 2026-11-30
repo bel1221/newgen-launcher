@@ -6,13 +6,18 @@
 //! On Play: [`remove_dropped`] runs before the added-mod check (so a jar the launcher downloaded
 //! earlier and the list no longer names is removed, not blamed on the player); the listed names
 //! count as allowed in that check ([`allowed_names`]); then [`sync`] downloads what is missing or
-//! has the wrong hash. A download that still fails after retries never blocks Play: the game
-//! starts without that mod (and without any listed mod that `requires` it).
+//! has the wrong hash, [`PARALLEL`] at a time. A download of an optional mod that still fails
+//! after retries never blocks Play: the game starts without that mod (and without any listed mod
+//! that `requires` it). A `required` mod that fails stops Play (home.rs, [`blocking`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
 use std::path::Path;
+use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
+
+use futures_util::StreamExt;
 
 use serde::Deserialize;
 use sha2::{Digest, Sha512};
@@ -36,6 +41,14 @@ pub struct DownloadedMod {
     /// so the game never starts with a mod whose dependency failed to download.
     #[serde(default)]
     pub requires: Vec<String>,
+    /// The game can't run as tested without it (Fabric API, Sodium, a library other mods load
+    /// on): if it can't be downloaded, Play stops with [`crate::i18n::S::RequiredDownloadFailed`]
+    /// instead of starting a broken game. Optional mods (false) never block Play.
+    #[serde(default)]
+    pub required: bool,
+    /// Size in bytes (Modrinth's value): the progress bar's MB and the time budget. 0 = unknown.
+    #[serde(default)]
+    pub size: u64,
 }
 
 pub fn sha512_hex(data: &[u8]) -> String {
@@ -156,15 +169,37 @@ pub fn prune_unmet(list: &[DownloadedMod], present: &mut BTreeSet<String>) -> Ve
     }
 }
 
-/// Largest file accepted (the pinned jars are 0.1–2.4 MB).
+/// Largest file accepted (the pinned jars are 0.02–25 MB).
 pub const MAX_BYTES: u64 = 64 * 1024 * 1024;
-/// Ceiling for one request, DNS and connect included (reqwest's total timeout).
-pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
-/// Ceiling for all downloads on one Play; after it the game starts without what is left.
-pub const TOTAL_BUDGET: Duration = Duration::from_secs(90);
+/// Downloads running at once.
+pub const PARALLEL: usize = 3;
+/// Fixed part of every time limit (DNS, connect, TLS, a slow start).
+pub const BASE_TIME: Duration = Duration::from_secs(60);
+/// Slowest connection the whole list must still fit on (256 KiB/s, ~2 Mbit/s): the total budget
+/// is [`BASE_TIME`] + the list's bytes at this rate (~130 MB → ~9.5 min).
+pub const MIN_RATE: u64 = 256 * 1024;
+/// One request may share the line with the other [`PARALLEL`] ones, so it gets a slower rate.
+pub const MIN_RATE_PER_REQUEST: u64 = 64 * 1024;
 
-/// The real download: one GET, streamed with a size cap.
-pub async fn fetch(client: reqwest::Client, url: String) -> Result<Vec<u8>, String> {
+/// Ceiling for all downloads on one Play; after it optional mods are skipped and a missing
+/// required one stops Play.
+pub fn total_budget(list: &[DownloadedMod]) -> Duration {
+    BASE_TIME + Duration::from_secs(list.iter().map(|e| e.size).sum::<u64>() / MIN_RATE)
+}
+
+/// Ceiling for one attempt at one file.
+pub fn request_budget(entry: &DownloadedMod) -> Duration {
+    BASE_TIME + Duration::from_secs(entry.size / MIN_RATE_PER_REQUEST)
+}
+
+/// The skips that must stop Play: a required mod the game would start without.
+pub fn blocking<'a>(list: &[DownloadedMod], skipped: &'a [Skipped]) -> Vec<&'a Skipped> {
+    skipped.iter().filter(|s| list.iter().any(|e| e.required && e.file == s.file)).collect()
+}
+
+/// The real download: one GET, streamed with a size cap; adds every byte received to `received`
+/// (the progress bar).
+pub async fn fetch(client: reqwest::Client, url: String, received: Arc<AtomicU64>) -> Result<Vec<u8>, String> {
     let mut response = client.get(&url).send().await.map_err(|e| e.to_string())?;
     if !response.status().is_success() {
         return Err(format!("HTTP {}", response.status()));
@@ -178,6 +213,7 @@ pub async fn fetch(client: reqwest::Client, url: String) -> Result<Vec<u8>, Stri
             return Err("file too large".into());
         }
         data.extend_from_slice(&chunk);
+        received.fetch_add(chunk.len() as u64, Ordering::Relaxed);
     }
     Ok(data)
 }
@@ -190,8 +226,8 @@ fn redirect_allowed(url: &url::Url, hops: usize) -> bool {
 pub fn http_client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(15))
+        // A stalled transfer ends here; the whole attempt is capped by request_budget in sync
         .read_timeout(Duration::from_secs(30))
-        .timeout(REQUEST_TIMEOUT)
         .redirect(reqwest::redirect::Policy::custom(|attempt| {
             if redirect_allowed(attempt.url(), attempt.previous().len()) {
                 attempt.follow()
@@ -259,23 +295,26 @@ fn remove_unverified(mods_dir: &Path, valid: &[&DownloadedMod], present: &BTreeS
 }
 
 /// Puts every listed mod in `mods_dir` with its pinned hash: present and matching files are kept,
-/// anything else is downloaded (up to [`ATTEMPTS`] times, `retry_delay` × attempt apart, all
-/// before `deadline`) and checked before it replaces the old file. A download failure never
-/// fails this: it returns a [`Skipped`] for every mod the game will start without, and removes
-/// whatever sits under that name. It fails only when such a file can't be removed.
+/// the others are downloaded, [`PARALLEL`] at a time (up to [`ATTEMPTS`] tries each, `retry_delay`
+/// × attempt apart, each within [`request_budget`], all before `deadline`), and checked before they
+/// replace the old file. Progress is reported as MB received of the MB missing. A download failure
+/// never fails this: it returns a [`Skipped`] for every mod the game would start without (the
+/// caller stops Play when one of them is `required`, see [`blocking`]) and removes whatever sits
+/// under that name. It fails only when such a file can't be removed.
 pub async fn sync<F, Fut>(
     mods_dir: &Path,
     list: &[DownloadedMod],
     record_file: &Path,
     retry_delay: Duration,
     deadline: tokio::time::Instant,
-    mut get: F,
-    mut on_progress: impl FnMut(Progress),
+    get: F,
+    on_progress: impl FnMut(Progress),
 ) -> Result<Vec<Skipped>, String>
 where
-    F: FnMut(String) -> Fut,
+    F: Fn(String, Arc<AtomicU64>) -> Fut,
     Fut: Future<Output = Result<Vec<u8>, String>>,
 {
+    use crate::i18n::{S, tr, trf};
     let skip = |file: &str, reason, detail: String| Skipped { file: file.to_string(), reason, detail };
     let mut skipped: Vec<Skipped> =
         list.iter().filter(|e| !is_valid(e)).map(|e| skip(&e.file, SkipReason::Invalid, String::new())).collect();
@@ -288,14 +327,40 @@ where
         return Ok(skipped); // no mods folder: nothing unverified can be in it
     }
 
-    let total = valid.len() as u64;
+    // What is already right stays (one read + sha512 per file, ~130 MB on a full pack)
     let mut present = BTreeSet::new();
-    for (i, entry) in valid.iter().enumerate() {
+    let mut missing: Vec<&DownloadedMod> = Vec::new();
+    for entry in &valid {
         let dest = mods_dir.join(&entry.file);
         if tokio::fs::read(&dest).await.is_ok_and(|data| hash_matches(&data, &entry.sha512)) {
             present.insert(entry.file.clone());
-            continue;
+        } else {
+            missing.push(entry);
         }
+    }
+
+    // Progress: bytes of finished files + what the running attempts have received so far
+    let total_bytes: u64 = missing.iter().map(|e| e.size).sum();
+    let total_files = missing.len() as u64;
+    let done_bytes = AtomicU64::new(0);
+    let done_files = AtomicU64::new(0);
+    let running: Mutex<BTreeMap<String, Arc<AtomicU64>>> = Mutex::new(BTreeMap::new());
+    let on_progress = Mutex::new(on_progress);
+    let report = || {
+        let received: u64 = running.lock().unwrap().values().map(|c| c.load(Ordering::Relaxed)).sum();
+        let (done, files) = (done_bytes.load(Ordering::Relaxed), done_files.load(Ordering::Relaxed));
+        let bytes = (done + received).min(total_bytes);
+        let mb = |b: u64| format!("{:.1}", b as f64 / 1_000_000.0);
+        let (current, total) = if total_bytes > 0 { (bytes, total_bytes) } else { (files, total_files) };
+        let task = trf(S::DownloadingMods, &[&mb(bytes), &mb(total_bytes), &files, &total_files]);
+        (on_progress.lock().unwrap())(Progress { task, current, total });
+    };
+    let (get, running, done_bytes, done_files, report) = (&get, &running, &done_bytes, &done_files, &report);
+
+    let missing_ref = &missing;
+    let one = move |index: usize| async move {
+        let entry: &DownloadedMod = missing_ref[index];
+        let dest = mods_dir.join(&entry.file);
         let (mut reason, mut detail) = (SkipReason::Failed, String::new());
         for attempt in 1..=ATTEMPTS {
             let now = tokio::time::Instant::now();
@@ -303,16 +368,18 @@ where
                 (reason, detail) = (SkipReason::OutOfTime, String::new());
                 break;
             }
-            on_progress(Progress {
-                task: crate::i18n::trf(crate::i18n::S::DownloadingMod, &[&entry.file, &(i + 1), &total]),
-                current: i as u64,
-                total,
-            });
-            match tokio::time::timeout(deadline - now, get(entry.url.clone())).await {
-                Err(_) => {
+            let received = Arc::new(AtomicU64::new(0));
+            running.lock().unwrap().insert(entry.file.clone(), received.clone());
+            report();
+            let limit = (deadline - now).min(request_budget(entry));
+            let result = tokio::time::timeout(limit, get(entry.url.clone(), received)).await;
+            running.lock().unwrap().remove(&entry.file);
+            match result {
+                Err(_) if tokio::time::Instant::now() >= deadline => {
                     (reason, detail) = (SkipReason::OutOfTime, String::new());
                     break;
                 }
+                Err(_) => (reason, detail) = (SkipReason::Failed, "timed out".into()),
                 Ok(Ok(data)) if hash_matches(&data, &entry.sha512) => {
                     // Via a temporary name, so a half-written jar never sits under the real one
                     let part = mods_dir.join(format!("{}.part", entry.file));
@@ -322,8 +389,10 @@ where
                     };
                     match written {
                         Ok(()) => {
-                            present.insert(entry.file.clone());
-                            break;
+                            done_bytes.fetch_add(entry.size, Ordering::Relaxed);
+                            done_files.fetch_add(1, Ordering::Relaxed);
+                            report();
+                            return (index, None);
                         }
                         Err(err) => {
                             let _ = tokio::fs::remove_file(&part).await;
@@ -339,8 +408,15 @@ where
                 tokio::time::sleep(wait).await;
             }
         }
-        if !present.contains(&entry.file) {
-            skipped.push(skip(&entry.file, reason, detail));
+        (index, Some((reason, detail)))
+    };
+    let mut results: Vec<(usize, Option<(SkipReason, String)>)> =
+        futures_util::stream::iter((0..missing.len()).map(one)).buffer_unordered(PARALLEL).collect().await;
+    results.sort_by_key(|(index, _)| *index); // skips in list order, whatever finished first
+    for (index, failure) in results {
+        match failure {
+            None => drop(present.insert(missing[index].file.clone())),
+            Some((reason, detail)) => skipped.push(skip(&missing[index].file, reason, detail)),
         }
     }
 
@@ -362,7 +438,8 @@ where
 
     // Start without the rest: nothing unverified stays under a listed name
     remove_unverified(mods_dir, &valid, &present)?;
-    on_progress(Progress { task: crate::i18n::tr(crate::i18n::S::FilesUpToDate).into(), current: total, total });
+    let total = valid.len() as u64;
+    (on_progress.into_inner().unwrap())(Progress { task: tr(S::FilesUpToDate).into(), current: total, total });
     Ok(skipped)
 }
 
@@ -378,6 +455,8 @@ mod tests {
             url: format!("https://cdn.modrinth.com/data/x/versions/y/{file}"),
             sha512: sha512_hex(content),
             requires: Vec::new(),
+            required: false,
+            size: content.len() as u64,
         }
     }
 
@@ -482,7 +561,7 @@ mod tests {
         fs::write(mods.join("a.jar"), "A").unwrap(); // already right: not fetched
         fs::write(mods.join("b.jar"), "tampered").unwrap(); // wrong hash: replaced
         let calls = Cell::new(0);
-        let skipped = block_on(sync(&mods, &list, &record, Duration::ZERO, later(), |url| {
+        let skipped = block_on(sync(&mods, &list, &record, Duration::ZERO, later(), |url, _| {
             calls.set(calls.get() + 1);
             let n = calls.get();
             async move {
@@ -514,7 +593,7 @@ mod tests {
         fs::write(mods.join("particle_core.jar"), "P").unwrap(); // present, but its library won't come
         fs::write(mods.join("fzzy_config.jar"), "old").unwrap(); // wrong copy: must not stay
         let calls = Cell::new(0);
-        let skipped = block_on(sync(&mods, &list, &record, Duration::ZERO, later(), |_| {
+        let skipped = block_on(sync(&mods, &list, &record, Duration::ZERO, later(), |_, _| {
             calls.set(calls.get() + 1);
             async { Err::<Vec<u8>, _>("offline".to_string()) }
         }, |_| {})).unwrap();
@@ -539,7 +618,7 @@ mod tests {
         fs::write(mods.join("old.jar"), "O").unwrap();
         fs::write(mods.join("keep.jar"), "K").unwrap();
         fs::write(mods.join("swapped.jar"), "S").unwrap();
-        assert!(block_on(sync(&mods, &old, &record, Duration::ZERO, later(), |_| async { Err("no".to_string()) }, |_| {})).unwrap().is_empty());
+        assert!(block_on(sync(&mods, &old, &record, Duration::ZERO, later(), |_, _| async { Err("no".to_string()) }, |_| {})).unwrap().is_empty());
 
         // The next launcher drops old.jar and swapped.jar; the player replaced swapped.jar meanwhile
         fs::write(mods.join("swapped.jar"), "player's own").unwrap();
@@ -568,7 +647,7 @@ mod tests {
         fs::write(mods.join("a.jar"), "renamed cheat").unwrap();
         // Like Java holding a jar: read sharing only, no delete sharing
         let hold = fs::OpenOptions::new().read(true).share_mode(1).open(mods.join("a.jar")).unwrap();
-        let offline = |_: String| async { Err::<Vec<u8>, _>("offline".to_string()) };
+        let offline = |_: String, _: Arc<AtomicU64>| async { Err::<Vec<u8>, _>("offline".to_string()) };
         let result = block_on(sync(&mods, &list, &record, Duration::ZERO, later(), offline, |_| {}));
         assert!(matches!(&result, Err(msg) if msg.contains("a.jar")), "{result:?}");
         drop(hold);
@@ -586,15 +665,107 @@ mod tests {
         let calls = Cell::new(0);
         let started = std::time::Instant::now();
         let deadline = tokio::time::Instant::now() + Duration::from_millis(200);
-        let skipped = block_on(sync(&mods, &list, &record, Duration::from_secs(5), deadline, |_| {
+        let skipped = block_on(sync(&mods, &list, &record, Duration::from_secs(5), deadline, |_, _| {
             calls.set(calls.get() + 1);
             std::future::pending::<Result<Vec<u8>, String>>()
         }, |_| {}))
         .unwrap();
         assert!(started.elapsed() < Duration::from_secs(3));
-        assert_eq!(calls.get(), 1); // b.jar is never started once the budget is gone
+        assert_eq!(calls.get(), 2); // both start at once (PARALLEL), neither gets past the budget
         assert_eq!(skipped.iter().map(|s| s.reason).collect::<Vec<_>>(), [SkipReason::OutOfTime, SkipReason::OutOfTime]);
         fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn downloads_run_in_parallel_with_byte_progress() {
+        let root = tmp("parallel");
+        let (mods, record) = (root.join("mods"), root.join("r.json"));
+        let contents: Vec<Vec<u8>> = (0..7u8).map(|i| vec![i; 1000 + i as usize]).collect();
+        let list: Vec<_> = contents.iter().enumerate().map(|(i, c)| entry(&format!("m{i}.jar"), c)).collect();
+        fs::create_dir_all(&mods).unwrap();
+        fs::write(mods.join("m0.jar"), &contents[0]).unwrap(); // already there: not counted
+        let (now, most) = (Cell::new(0), Cell::new(0));
+        let progress = std::cell::RefCell::new(Vec::new());
+        let skipped = block_on(sync(&mods, &list, &record, Duration::ZERO, later(), |url, received| {
+            let i: usize = url.rsplit('/').next().unwrap()[1..2].parse().unwrap();
+            let data = contents[i].clone();
+            let (now, most) = (&now, &most);
+            async move {
+                now.set(now.get() + 1);
+                most.set(most.get().max(now.get()));
+                tokio::time::sleep(Duration::from_millis(20)).await;
+                received.fetch_add(data.len() as u64, Ordering::Relaxed);
+                now.set(now.get() - 1);
+                Ok(data)
+            }
+        }, |p| progress.borrow_mut().push((p.current, p.total)))).unwrap();
+        assert!(skipped.is_empty(), "{skipped:?}");
+        assert_eq!(most.get(), PARALLEL);
+        assert_eq!(names(&mods).len(), 7);
+        let progress = progress.into_inner();
+        let missing: u64 = contents[1..].iter().map(|c| c.len() as u64).sum();
+        // Bytes of the 6 missing files, never above the total, ending complete
+        assert!(progress[..progress.len() - 1].iter().all(|&(cur, tot)| tot == missing && cur <= tot), "{progress:?}");
+        assert_eq!(progress[progress.len() - 2], (missing, missing));
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn only_a_failed_required_mod_blocks_play() {
+        let root = tmp("required");
+        let (mods, record) = (root.join("mods"), root.join("r.json"));
+        let mut core = entry("fabric-api.jar", b"F");
+        core.required = true;
+        let list = [core, entry("optional.jar", b"O")];
+        let offline = |_: String, _: Arc<AtomicU64>| async { Err::<Vec<u8>, _>("offline".to_string()) };
+        let skipped = block_on(sync(&mods, &list, &record, Duration::ZERO, later(), offline, |_| {})).unwrap();
+        assert_eq!(skipped.len(), 2);
+        let stops: Vec<_> = blocking(&list, &skipped).into_iter().map(|s| s.file.as_str()).collect();
+        assert_eq!(stops, ["fabric-api.jar"]);
+        // Only the optional one missing: Play goes on
+        fs::write(mods.join("fabric-api.jar"), "F").unwrap();
+        let skipped = block_on(sync(&mods, &list, &record, Duration::ZERO, later(), offline, |_| {})).unwrap();
+        assert_eq!(skipped.len(), 1);
+        assert!(blocking(&list, &skipped).is_empty());
+        fs::remove_dir_all(&root).unwrap();
+        assert!(!crate::i18n::Lang::Vi.text(crate::i18n::S::RequiredDownloadFailed).is_empty());
+    }
+
+    // 0.2 shipped sodium.jar in mods\ and recorded it as bundled; 0.3 downloads it instead. An
+    // existing player keeps the file (no download, not blamed as added), and it moves records.
+    #[test]
+    fn a_jar_that_was_bundled_becomes_a_download_without_refetching() {
+        let root = tmp("migrate");
+        let (old_bundled, bundled, mods) = (root.join("old"), root.join("new"), root.join("mods"));
+        let (installed, record) = (root.join("installed.json"), root.join("downloaded.json"));
+        for d in [&old_bundled, &bundled, &mods] {
+            fs::create_dir_all(d).unwrap();
+        }
+        fs::write(old_bundled.join("client.jar"), "C").unwrap();
+        fs::write(old_bundled.join("sodium.jar"), "S").unwrap();
+        fs::write(bundled.join("client.jar"), "C").unwrap();
+        assert!(crate::mods::install_mods(&old_bundled, &mods, &installed, &BTreeSet::new()).is_ok());
+        let list = [entry("sodium.jar", b"S")];
+        remove_dropped(&mods, &list, &record).unwrap();
+        assert!(crate::mods::install_mods(&bundled, &mods, &installed, &allowed_names(&list)).is_ok());
+        assert_eq!(names(&mods), ["client.jar", "sodium.jar"]);
+        let skipped = block_on(sync(&mods, &list, &record, Duration::ZERO, later(), |_, _| -> std::future::Ready<Result<Vec<u8>, String>> { panic!("already there: must not download") }, |_| {}))
+        .unwrap();
+        assert!(skipped.is_empty());
+        assert_eq!(read_record(&record).keys().collect::<Vec<_>>(), ["sodium.jar"]);
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn time_budgets_scale_with_size() {
+        let mut big = entry("big.jar", b"B");
+        big.size = 25 * 1024 * 1024;
+        assert_eq!(request_budget(&big), BASE_TIME + Duration::from_secs(400));
+        assert_eq!(total_budget(&[big.clone()]), BASE_TIME + Duration::from_secs(100));
+        assert_eq!(total_budget(&[]), BASE_TIME);
+        // The shipped pack fits a ~2 Mbit/s line, and the budget stays under a quarter hour
+        let pack = total_budget(&crate::config::config().downloaded_mods);
+        assert!(pack > Duration::from_secs(300) && pack < Duration::from_secs(900), "{pack:?}");
     }
 
     #[test]
@@ -640,8 +811,16 @@ mod tests {
     fn shipped_list_is_valid() {
         let list = &crate::config::config().downloaded_mods;
         assert!(!list.is_empty());
+        for name in ["fabric-api-", "sodium-fabric-", "fabric-language-kotlin-"] {
+            assert!(list.iter().any(|e| e.file.starts_with(name) && e.required), "{name} must be required");
+        }
         for e in list {
             assert!(is_valid(e), "{e:?}");
+            assert!(e.size > 0 && e.size <= MAX_BYTES, "{} size", e.file);
+            // A required mod can't wait on an optional one that may be pruned
+            for r in &e.requires {
+                assert!(!e.required || list.iter().any(|o| &o.file == r && o.required), "{} requires optional {r}", e.file);
+            }
             for r in &e.requires {
                 assert!(list.iter().any(|o| &o.file == r), "{} requires unknown {r}", e.file);
             }

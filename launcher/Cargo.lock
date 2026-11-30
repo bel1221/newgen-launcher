@@ -3049,13 +3049,14 @@ checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 
 [[package]]
 name = "newgen_launcher"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base64",
  "bytes 1.12.1",
  "directories",
  "freya",
  "freya-skia-safe",
+ "futures-util",
  "image",
  "interfrost",
  "mp4",

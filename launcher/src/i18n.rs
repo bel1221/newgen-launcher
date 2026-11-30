@@ -74,7 +74,8 @@ strings! {
     DownloadingJava: "Downloading Java", "Đang tải Java";
     Downloading: "Downloading {}", "Đang tải {}";
     DownloadingGameFiles: "Downloading game files", "Đang tải file game";
-    DownloadingMod: "Downloading mod {} ({}/{})", "Đang tải mod {} ({}/{})";
+    DownloadingMods: "Downloading game files: {} / {} MB ({}/{} files)", "Đang tải file game: {} / {} MB ({}/{} file)";
+    RequiredDownloadFailed: "Couldn't download required game files ({}). Check your connection and press Play again.", "Không tải được file game bắt buộc ({}). Hãy kiểm tra kết nối mạng rồi bấm Chơi lại.";
     ModDownloadSkipped: "Starting without {}: {}", "Game sẽ chạy mà không có {}: {}";
     SkipInvalid: "invalid entry in the launcher's list", "mục không hợp lệ trong danh sách của launcher";
     SkipFailed: "download failed", "tải về thất bại";

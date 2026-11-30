@@ -1,7 +1,7 @@
 [package]
 name = "newgen_launcher"
 description = "Newgen Launcher: custom launcher for the Newgen Minecraft server"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.97"
 license = "GPL-3.0-only"
@@ -40,6 +40,7 @@ rfd = "=0.17.2"
 directories = "=6.0.0"
 base64 = "=0.23.1"
 image = { version = "=0.25.10", default-features = false, features = ["png"] }
+futures-util = { version = "=0.3.34", default-features = false, features = ["std"] } # downloads.rs: a few mod downloads at once
 
 # Background video: MP4 demuxing + H.264 decoding, both built from source (no system FFmpeg)
 mp4 = "0.14"

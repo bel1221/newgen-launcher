@@ -496,25 +496,26 @@ async fn launch(session: Session, ui: EventSender) -> Result<(), String> {
         }
     }
 
-    // Mods we may not rehost come from Modrinth. A failed download (offline, too slow) never
-    // blocks Play: the game starts without it, within one time budget for all of them. Only a
-    // wrong copy under a listed name that can't be removed stops Play (Err from sync).
+    // Every public mod comes from Modrinth, sha512-pinned, a few at a time, within one time
+    // budget that scales with the pack's size. A failed optional mod never blocks Play: the game
+    // starts without it. A failed required one (Fabric API, Sodium, libraries) stops Play, and so
+    // does a wrong copy under a listed name that can't be removed (Err from sync).
     let list = &config.downloaded_mods;
     let record = paths::downloaded_mods_record();
-    let deadline = tokio::time::Instant::now() + downloads::TOTAL_BUDGET;
+    let deadline = tokio::time::Instant::now() + downloads::total_budget(list);
     let progress = ui.clone();
     let on_progress = move |p: sync::Progress| {
         drop(progress.send(LauncherEvent::Progress { task: p.task, current: p.current, total: p.total }))
     };
     let skipped = match downloads::http_client() {
         Ok(client) => {
-            let get = move |url| downloads::fetch(client.clone(), url);
+            let get = move |url, received| downloads::fetch(client.clone(), url, received);
             downloads::sync(&mods_dir, list, &record, Duration::from_secs(2), deadline, get, on_progress).await?
         }
         Err(err) => {
             tracing::warn!("no HTTP client for the downloaded mods: {err}");
             // Same checks without a network: wrong copies are removed (or Play stops)
-            let get = |_| async { Err::<Vec<u8>, String>("no HTTP client".into()) };
+            let get = |_, _| async { Err::<Vec<u8>, String>("no HTTP client".into()) };
             downloads::sync(&mods_dir, list, &record, Duration::ZERO, deadline, get, on_progress).await?
         }
     };
@@ -522,6 +523,11 @@ async fn launch(session: Session, ui: EventSender) -> Result<(), String> {
         let line = trf(S::ModDownloadSkipped, &[&skip.file, &crate::i18n::tr(skip.reason.text())]);
         tracing::warn!("{line} [{}]", skip.detail);
         let _ = ui.send(LauncherEvent::Log(line));
+    }
+    let blocking = downloads::blocking(list, &skipped);
+    if !blocking.is_empty() {
+        let names = blocking.iter().map(|s| downloads::display_name(&s.file)).collect::<Vec<_>>().join(", ");
+        return Err(trf(S::RequiredDownloadFailed, &[&names]));
     }
     let without = skipped.iter().map(|s| downloads::display_name(&s.file)).collect::<Vec<_>>().join(", ");
 
