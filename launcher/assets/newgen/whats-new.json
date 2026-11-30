@@ -1,5 +1,23 @@
 [
   {
+    "version": "0.3.0",
+    "en": [
+      "A new performance pack: about 4x the FPS in our tests on the same PC.",
+      "An optional Vulkan renderer, offered the first time you start the game.",
+      "Fullbright, headless horse and other new options in the Mods menu (Right Shift).",
+      "NewGen Default profile for new players.",
+      "F3+B and F3+G now work on every server.",
+      "A smaller download: the launcher now fetches the public mods from Modrinth the first time you press Play (about 100 MB), checking every file."
+    ],
+    "vi": [
+      "Gói tối ưu hiệu năng mới: FPS tăng khoảng 4 lần trong thử nghiệm của chúng tôi trên cùng một máy.",
+      "Tuỳ chọn trình kết xuất Vulkan, được hỏi khi bạn mở game lần đầu.",
+      "Fullbright, ngựa không đầu và nhiều tuỳ chọn mới trong menu Mods (Right Shift).",
+      "Hồ sơ NewGen Default cho người chơi mới.",
+      "F3+B và F3+G giờ hoạt động trên mọi server.",
+      "Bản tải nhẹ hơn: lần đầu bấm Chơi, launcher sẽ tải các mod công khai từ Modrinth (khoảng 100 MB) và kiểm tra từng file."
+    ]
+  },  {
     "version": "0.2.0",
     "en": [
       "A brand-new launcher with a video background, English and Vietnamese, and a live count of who's playing.",
